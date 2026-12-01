@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   FALLBACK_COOLDOWN_MS,
+  PUBLIC_RPC_BY_CHAIN_ID,
   RPC_ENV_BY_CHAIN_ID,
   RpcLimiter,
   checkRpcBody,
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ chainId:
   const chainId = Number((await props.params).chainId);
   const envVar = RPC_ENV_BY_CHAIN_ID[chainId];
   if (!envVar) return rpcError(400, -32602, `Unsupported chainId ${chainId}`);
-  const { primary, fallback } = upstreamsFor(envVar, process.env);
+  const { primary, fallback } = upstreamsFor(envVar, process.env, PUBLIC_RPC_BY_CHAIN_ID[chainId]);
   if (!primary) return rpcError(503, -32603, `RPC not configured for chain ${chainId}`);
 
   const body = await req.text();

@@ -8,6 +8,16 @@ export const RPC_ENV_BY_CHAIN_ID: Record<number, string> = {
   130: "UNICHAIN_RPC_URL",
   42161: "ARBITRUM_RPC_URL",
   8453: "BASE_RPC_URL",
+  1301: "UNICHAIN_SEPOLIA_RPC_URL",
+};
+
+/**
+ * Keyless public endpoints used when a chain's variable is unset, so a new chain works before the host's
+ * .env learns about it. Rate-limited by their operators; set the variable for real traffic.
+ */
+export const PUBLIC_RPC_BY_CHAIN_ID: Record<number, string> = {
+  42161: "https://arb1.arbitrum.io/rpc",
+  1301: "https://sepolia.unichain.org",
 };
 
 /**
@@ -116,9 +126,12 @@ export function clientKey(headers: Headers): string {
   return (headers.get("x-forwarded-for")?.split(",")[0] ?? "").trim() || "unknown";
 }
 
-/** Primary upstream and an optional `<VAR>_FALLBACK`, tried only when the primary answers 429. */
-export function upstreamsFor(envVar: string, env: Record<string, string | undefined>) {
-  const primary = env[envVar] || undefined;
+/**
+ * Primary upstream (the variable, else the chain's public endpoint) and an optional `<VAR>_FALLBACK`,
+ * tried only when the primary answers 429.
+ */
+export function upstreamsFor(envVar: string, env: Record<string, string | undefined>, publicUrl?: string) {
+  const primary = env[envVar] || publicUrl || undefined;
   const fallback = env[`${envVar}_FALLBACK`] || undefined;
   return { primary, fallback: fallback && fallback !== primary ? fallback : undefined };
 }

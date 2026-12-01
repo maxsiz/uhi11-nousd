@@ -40,5 +40,7 @@ describe("rpc proxy policy", () => {
     expect(upstreamsFor("X", { X: "a", X_FALLBACK: "b" })).toEqual({ primary: "a", fallback: "b" });
     expect(upstreamsFor("X", { X: "a", X_FALLBACK: "a" })).toEqual({ primary: "a", fallback: undefined });
     expect(upstreamsFor("X", {})).toEqual({ primary: undefined, fallback: undefined });
+    expect(upstreamsFor("X", {}, "pub")).toEqual({ primary: "pub", fallback: undefined });
+    expect(upstreamsFor("X", { X: "a" }, "pub")).toEqual({ primary: "a", fallback: undefined });
   });
 });
