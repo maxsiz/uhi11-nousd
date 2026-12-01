@@ -335,7 +335,7 @@ abstract contract ManagerFixture is Test {
 
     /// @dev Rounding dust allowed when liquidity is (re)added: v4 charges rounded-up amounts, the body is
     /// measured rounded down, and one unit of liquidity can be worth ~1e9 wei of an 18-decimal token next
-    /// to a 6-decimal one. 1e13 is 1e-5 of a cent.
+    /// to a 6-decimal one. 1e13 is 1e-5 of a dollar (a thousandth of a cent).
     uint256 internal constant DUST = 1e13;
 
     function _assertSolvent() internal view {

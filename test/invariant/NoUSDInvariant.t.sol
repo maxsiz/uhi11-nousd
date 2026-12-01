@@ -118,8 +118,8 @@ contract NoUSDInvariantTest is Test {
         assertEq(excluded, token.excludedSupply(), "sum of excluded balances");
     }
 
-    /// @dev totalUnclaimed covers every holder's pending accrual; the gap is rounding dust, at most one
-    /// wei per holder plus 1 per distribution.
+    /// @dev totalUnclaimed covers every holder's pending accrual; the gap is rounding dust, at most
+    /// (holders + 1) × (distributions + 1) wei.
     function invariant_unclaimedCoversPending() public view {
         uint256 pending;
         uint256 n = handler.actorCount();

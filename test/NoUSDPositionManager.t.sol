@@ -40,8 +40,9 @@ contract NoUSDPositionManagerTest is ManagerFixture {
         assertGt(earned, 0);
         // Single holder: everything distributed is hers, up to rounding dust.
         assertApproxEqAbs(earned, token.totalUnclaimed(), 2);
-        // Swaps left the price slightly off par; valued at the par price the body covers every liability
-        // exactly (the drift of spec §6 is only the price move inside the range).
+        // Swaps left the price slightly off par; valued at the credit price (par here: _seed never moves it)
+        // the body covers every liability within DUST (the drift of spec §6 is only the price move inside
+        // the range).
         _assertSolvent();
     }
 

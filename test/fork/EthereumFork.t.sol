@@ -124,13 +124,14 @@ contract EthereumForkTest is Test {
         vm.stopPrank();
     }
 
-    /// @dev Value at par a holder holds in the four launch tokens.
+    /// @dev Value at par a holder holds in the four mintable launch tokens (USDS/RLUSD are never paid here:
+    /// their pool is WithdrawOnly and empty).
     function _valueOf(address who) internal view returns (uint256) {
         return IERC20(USDE).balanceOf(who) + IERC20(USDC).balanceOf(who) * 1e12 + IERC20(DAI).balanceOf(who)
             + IERC20(USDT).balanceOf(who) * 1e12;
     }
 
-    /// @dev Round-trip volume through a pool with v4-core's test router.
+    /// @dev Round-trip volume through a pool with the SafeERC20 swap router above.
     function _churn(PoolKey memory key, uint256 units, uint256 rounds) internal {
         SafeSwapRouter router = new SafeSwapRouter(pm);
         address c0 = Currency.unwrap(key.currency0);
@@ -213,7 +214,8 @@ contract EthereumForkTest is Test {
         assertApproxEqRel(_valueOf(alice), 1_000e18, 0.005e18);
     }
 
-    /// @dev Burn across both active launch positions (four distinct tokens), after an earlier burn and
+    /// @dev Burn across the two launch positions this test funds (USDe/USDC and DAI/USDT, four distinct
+    /// tokens; USDC/USDT stays empty), after an earlier burn and
     /// claim so idle, claims and accrued slots are non-zero. Spec §9.2 target for the full launch set
     /// (three positions, six tokens) is 650k; two positions and four tokens must stay well under it.
     function test_fork_gas_burnAcrossLaunchPositions() public {

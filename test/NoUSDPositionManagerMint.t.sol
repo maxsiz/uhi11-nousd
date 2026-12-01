@@ -81,7 +81,7 @@ contract NoUSDPositionManagerMintTest is ManagerFixture {
     }
 
     function test_mint_soleCandidateWithoutHistory() public {
-        // No observations yet: A is only in AB, so AB is chosen with a zero score.
+        // No older observation yet: A is only in AB, so AB is chosen with a zero score.
         vm.recordLogs();
         _mint(tA, 100, alice);
         assertEq(PoolId.unwrap(_mintedAddPool()), PoolId.unwrap(idAB));
@@ -361,7 +361,8 @@ contract NoUSDPositionManagerMintTest is ManagerFixture {
 
     // ───────────── helpers ─────────────
 
-    /// @dev Moves a pool's price `ticks` above par with an exact-output swap through the outside liquidity.
+    /// @dev Moves a pool's price `ticks` above par with an exact-input swap (oversized amount, stopped by the
+    /// price limit) through the outside liquidity.
     function _pushPrice(PoolKey memory key, int24 ticks) internal {
         int24 target = reg.parTick(key) + ticks;
         swapRouter.swap(
