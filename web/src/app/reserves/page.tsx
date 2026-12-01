@@ -2,7 +2,11 @@
 
 import { Diamond, HollowDot, LiveDot, PairChips, Skeleton, TokenChip } from "@/components/ui";
 import { agoOrDash, duration, fmt } from "@/lib/format";
+import { useState } from "react";
+import { toTxError, useChainTx } from "@/lib/chain/useTx";
 import { useApp, useMountedAt, useNow } from "@/lib/state";
+import { IS_DEMO } from "@/lib/wagmi";
+import { useWallet } from "@/lib/wallet";
 
 const COLS = "grid-cols-[minmax(0,1.5fr)_minmax(0,.75fr)_minmax(0,.95fr)_minmax(0,.9fr)_minmax(0,1.35fr)_minmax(0,.9fr)_minmax(0,.65fr)_minmax(0,1.2fr)]";
 
@@ -10,7 +14,25 @@ export default function Reserves() {
   const app = useApp();
   const now = useNow();
   const t0 = useMountedAt();
+  const wallet = useWallet();
+  const tx = useChainTx();
+  const [syncing, setSyncing] = useState(false);
   const c = app.chain;
+
+  // Anyone may call sync; the button needs a wallet on the viewed network.
+  const doSync = async () => {
+    if (!wallet.connected) return wallet.connect();
+    if (wallet.kind === "wrong") return wallet.switchToViewed();
+    setSyncing(true);
+    try {
+      const sent = await tx.sync();
+      app.showToast(`Synced · fees booked to holders (${sent.short})`);
+    } catch (e) {
+      app.showToast(toTxError(e).message);
+    }
+    setSyncing(false);
+  };
+  const syncLabel = syncing ? "Confirm in wallet…" : !wallet.connected ? "Connect wallet to sync" : wallet.kind === "wrong" ? `Switch to ${c.name} to sync` : "Sync now";
   const sinceSync = c.lastSyncAgoMs + (now - t0);
   const known = Number.isFinite(c.periodMs);
   const lastSync = known ? agoOrDash(sinceSync % c.periodMs) : "—";
@@ -166,6 +188,16 @@ export default function Reserves() {
               <span className="num">{p.compound}</span>
             </div>
           ))}
+          {!IS_DEMO && (
+            <div className="flex flex-col gap-2 border-t border-line pt-3">
+              <button type="button" onClick={() => void doSync()} disabled={syncing} className="btn-secondary px-4 py-[9px] text-[13px]">
+                {syncLabel}
+              </button>
+              <span className="text-[11.5px] leading-[1.45] text-tx2">
+                Books the pools&apos; new fees into everyone&apos;s earnings and, once per selection window, updates the fee history mint uses to pick a pool. Moves no tokens; you pay only gas.
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </section>

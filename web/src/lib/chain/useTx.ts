@@ -128,6 +128,8 @@ export function useChainTx() {
     executeBurn: (id: bigint) => send({ ...man, functionName: "executeBurn", args: [id] }),
     cancelBurn: (id: bigint) => send({ ...man, functionName: "cancelBurn", args: [id] }),
     claim: (to: Address, minOut: bigint) => send<bigint>({ ...man, functionName: "claim", args: [to, minOut, deadlineOf(app.deadline)] }),
+    /** Permissionless: books every position's new fees into holders' earnings (spec §9.4). */
+    sync: () => send({ ...man, functionName: "sync", args: [] }),
     optIn: () => send({ address: d?.token as Address, abi: noUSDAbi as Abi, functionName: "configureAccrual", args: [true] }),
     /** Testnet only: 1,000 of the stable from its open faucet. */
     faucet: (sym: Sym) => {
