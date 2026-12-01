@@ -9,16 +9,16 @@ Internal multi-agent review of `uhi11-nousd` at commit `7e3bff9` (branch `main`)
 | ID | Finding | Severity after review | Verification | Category | Status |
 |---|---|---|---|---|---|
 | H-01 | `accPerShare` (uint120) overflows when eligible supply is about 1 wei. After that `_sync` breaks permanently, and with it burn, claim and mint | **High** | Confirmed by PoC | emission | Fixed in `bbc2292` |
-| M-01 | `_sync` values fee growth at par with no peg check: `donate()` of a depegged token creates claims that are paid out in healthy stables | **Medium** | Confirmed by skeptic's E2E PoC | uniswap | Open (owner decision) |
-| M-02 | Par arbitrage: the real depeg bound is ≈ `depegBps` + `maxSpotDeviationBps` (about 100 bps), not 50 | **Medium** | Confirmed by PoC | economic | Open (owner decision) |
-| M-03 | A free flash loan of noUSD before `sync()` captures B/(E+B) of accrued fees | **Medium** | Confirmed by PoC | economic | Open (owner decision) |
+| M-01 | `_sync` values fee growth at par with no peg check: `donate()` of a depegged token creates claims that are paid out in healthy stables | **Medium** | Confirmed by skeptic's E2E PoC | uniswap | Accepted for testnet (owner, 2026-12-01) |
+| M-02 | Par arbitrage: the real depeg bound is ≈ `depegBps` + `maxSpotDeviationBps` (about 100 bps), not 50 | **Medium** | Confirmed by PoC | economic | Accepted for testnet (owner, 2026-12-01) |
+| M-03 | A free flash loan of noUSD before `sync()` captures B/(E+B) of accrued fees | **Medium** | Confirmed by PoC | economic | Accepted for testnet (owner, 2026-12-01) |
 | M-04 | The minter gets the mint fee back through `carry`, so the `mintFeeBps` lever does not work | **Medium** | Confirmed by PoC | economic | Partially mitigated in `b41e7eb` (chunked mints: re-audit N-01) |
-| L-01 | Liquidity is added at a price skewed by up to `depegBps`: about 6.3 bps of every add goes to a backrunner | Low (up to Medium as `supplyCap` grows) | Confirmed by PoC | uniswap | Open (owner decision) |
+| L-01 | Liquidity is added at a price skewed by up to `depegBps`: about 6.3 bps of every add goes to a backrunner | Low (up to Medium as `supplyCap` grows) | Confirmed by PoC | uniswap | Accepted for testnet (owner, 2026-12-01) |
 | L-02 | Fees from the mint's own swap are accounted on the post-add liquidity: phantom accruals appear | Low | Confirmed by PoC | emission | Fixed in `8eaded9` |
-| L-03 | `maxShareBps` bypass via flash JIT liquidity | Low | Confirmed by PoC | uniswap | Open (owner decision) |
+| L-03 | `maxShareBps` bypass via flash JIT liquidity | Low | Confirmed by PoC | uniswap | Accepted for testnet (owner, 2026-12-01) |
 | L-04 | A matured burn request bypasses a `burnDelay` raised later | Low | Confirmed by PoC (with corrections) | economic | Partially mitigated in `b0aceb5` (only `burnDelay == 0`: re-audit N-03) |
-| L-05 | `executeBurns` stalls on junk requests, `queueHead` is pinned | Low | Confirmed by PoC | other | Open (owner decision) |
-| L-06 | Sandwich of a victim's mint: the internal swap is bounded only by a minOut computed at par | Low | Confirmed by PoC (one skeptic: not an issue) | uniswap | Open (owner decision) |
+| L-05 | `executeBurns` stalls on junk requests, `queueHead` is pinned | Low | Confirmed by PoC | other | Partially mitigated in `ba5ff23` (1 noUSD minimum; re-audit N-04 accepted for testnet) |
+| L-06 | Sandwich of a victim's mint: the internal swap is bounded only by a minOut computed at par | Low | Confirmed by PoC (one skeptic: not an issue) | uniswap | Accepted for testnet (owner, 2026-12-01) |
 | L-07 | Mint credits the requested `amount`, not what arrived in `settle()` (if USDT enables its fee) | Low (conditional) | Confirmed by PoC (one skeptic: by design) | emission | Fixed in `5f04f2b` |
 
 M-02, M-04 and L-04 lead to one systemic conclusion. Spec §11 relies on two levers against par arbitrage, `mintFeeBps` and `burnDelay`. M-04 disables the first and L-04 partly bypasses the second. As a result governance has no working response to M-02.
@@ -33,7 +33,10 @@ M-02, M-04 and L-04 lead to one systemic conclusion. Spec §11 relies on two lev
 | L-02 | Fixed `8eaded9` | `_add` books the old liquidity's fee growth into `carry` and moves the counters before adding (spec §9.1 c). |
 | L-07 | Fixed `5f04f2b` | The deposit is the amount `settle()` returns (spec §9.1 step 5). |
 | L-04 | Partial `b0aceb5` | `requestBurn` reverts `UseBurn` while `burnDelay == 0` (spec §9.3). Requests made under a positive delay still never expire (re-audit N-03). |
-| M-01, M-02, M-03, L-01, L-03, L-05, L-06 | Open | Each fix changes economic behaviour the spec defines (peg check in `sync`, reference to $1 in the mint band, time-weighted accrual, add gate, share-cap reference, queue keeper rules, swap price check). They wait for the owner's decision. |
+| L-05 | Partial `ba5ff23` | `requestBurn` reverts `RequestTooSmall` below `MIN_BURN_REQUEST` (1 noUSD) (spec §9.3). Scan cost not counted toward `n` (re-audit N-04) is accepted for testnet. |
+| M-01, M-02, M-03, L-01, L-03, L-06 | Accepted for testnet | Owner decision of 2026-12-01, see below. |
+
+**Owner decision (2026-12-01).** Deploy to Unichain Sepolia with the remaining findings open and watch how the market behaves before changing economics the spec defines. Accepted for the testnet launch: M-01, M-02, M-03, L-01, L-03, L-06, and the open remainders of M-04 (re-audit N-01), L-04 (N-03) and L-05 (N-04), plus N-02. Several of them are inert at the launch parameters (`mintFeeBps = 0`: M-04/N-01; `burnDelay = 0`: L-04/N-03, L-05/N-04). The owner's reasoning: a stable's depeg is not caused by noUSD and does not depend on it; the testnet run is meant to show which risks matter in practice. Every accepted finding must be revisited before a mainnet deployment, and N-03/N-04 before `burnDelay` is raised anywhere.
 
 Every fixed finding has a regression test in `test/AuditRegressions.t.sol` that fails on the audited commit and passes after the fix. One side observation from the M-04 test: a 100k mint right after a 1k one leaves the body about $0.23 short of the credit-price measure with any fee; that is the L-01 effect (add at a price skewed within the band).
 
@@ -107,7 +110,7 @@ The round-trip swap costs about $0.75. Without the conditions s ≈ 1 and m ≈ 
 
 **Fix.** In `src/NoUSDPositionManager.sol:444-480` (`_sync`), add a per-pool peg/oracle check that does not revert. If the check fails, do not advance `fg*Accounted` (fees stay in the body as surplus), or value them at `min(1, oracle price)`. Also cap the value a single sync can distribute per pool.
 
-**Status:** Open — the fix changes economic behaviour beyond the spec and waits for the owner's decision.
+**Status:** Accepted for testnet (owner, 2026-12-01): the fix changes economic behaviour beyond the spec; revisit before mainnet.
 
 ---
 
@@ -143,7 +146,7 @@ Verified that a plain mint at −95 reverts. After the push everything goes thro
 - Do not launch with the combination `mintFeeBps = 0` and `burnDelay = 0`.
 - Fix `docs/spec.md:571`.
 
-**Status:** Open — the fix changes economic behaviour beyond the spec and waits for the owner's decision.
+**Status:** Accepted for testnet (owner, 2026-12-01): the fix changes economic behaviour beyond the spec; revisit before mainnet.
 
 ---
 
@@ -179,7 +182,7 @@ The attacker, with no capital, got 49.7% of the distribution; `claim` paid out 5
 
 Partial measure: in `src/NoUSDPositionManager.sol:191-194`, forbid `sync` while the PoolManager is unlocked (`exttload`). Remove the swap-fee-based bound from the spec.
 
-**Status:** Open — the fix changes economic behaviour beyond the spec and waits for the owner's decision.
+**Status:** Accepted for testnet (owner, 2026-12-01): the fix changes economic behaviour beyond the spec; revisit before mainnet.
 
 ---
 
@@ -231,7 +234,7 @@ Effective fee: 14.3 bps instead of 50. If bob is excluded, it is 0.
 
 **Fix.** In `src/NoUSDPositionManager.sol:303` (compound), `:321` (applyRange) and `:613-616` (mint post-add), add a narrow gate for adds, 2–5 ticks, or `oracle.checkOp` with the position's range. Credit at `min(V(L,spot), V(L,par))` in `:639`. Or keep `mintFeeBps ≥ ε²/4w` (about 7 bps) or a non-zero `burnDelay` until `supplyCap` is raised.
 
-**Status:** Open — the fix changes economic behaviour beyond the spec and waits for the owner's decision.
+**Status:** Accepted for testnet (owner, 2026-12-01): the fix changes economic behaviour beyond the spec; revisit before mainnet.
 
 ---
 
@@ -282,7 +285,7 @@ An honest 2M mint reverts with `CapExceeded`. Through JIT the same mint goes thr
 
 **Fix.** In `src/NoUSDPositionManager.sol:617-619` and `src/lib/PoolSelection.sol:97`, use `min(L recorded at the last sync, current L)`, or add an absolute per-pool cap in the registry.
 
-**Status:** Open — the fix changes economic behaviour beyond the spec and waits for the owner's decision.
+**Status:** Accepted for testnet (owner, 2026-12-01): the fix changes economic behaviour beyond the spec; revisit before mainnet.
 
 ---
 
@@ -332,7 +335,7 @@ In addition, once the trigger is reachable, anyone can execute the request and t
 
 **Fix.** A separate scan cursor in addition to `queueHead`. A minimum request size (e.g. 1 noUSD) in `src/NoUSDPositionManager.sol:245`. A public cancel that refunds the owner for requests not executed for longer than X.
 
-**Status:** Open — the fix changes economic behaviour beyond the spec and waits for the owner's decision.
+**Status:** Partially mitigated in `ba5ff23` (test `test_L05_*`): requests below 1 noUSD revert `RequestTooSmall`, so pinning the head costs real escrow. The scan-cost remainder ([re-audit N-04](2026-11-27-reaudit.md)) is accepted for testnet; fix before `burnDelay` is raised.
 
 ---
 
@@ -354,7 +357,7 @@ In addition, once the trigger is reachable, anyone can execute the request and t
 
 **Fix.** Check the actual swap rate via `oracle.check(key, zeroForOne, paid, got)` in `src/NoUSDPositionManager.sol:602-608`, or give the caller their own price limit. In the UI, set a tight minOut and submit through a private mempool.
 
-**Status:** Open — the fix changes economic behaviour beyond the spec and waits for the owner's decision.
+**Status:** Accepted for testnet (owner, 2026-12-01): the fix changes economic behaviour beyond the spec; revisit before mainnet.
 
 ---
 

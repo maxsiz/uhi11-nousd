@@ -453,7 +453,7 @@ paused token blocks burn until it is unpaused; that is the token's property, not
    large minter got most of it back (audit 2026-11-26 M-04). **Partial:** a minter who splits one mint
    into several in a transaction still recovers most of the fee of the later chunks, because each chunk's
    fee is spread over eligible supply holding the earlier ones (re-audit 2026-11-27 N-01). Closing that
-   needs the fee routed to the treasury or a streamed distribution (open, owner decision).
+   needs the fee routed to the treasury or a streamed distribution (accepted for testnet on 2026-12-01; fix before `mintFeeBps` is raised).
 
 Reverts if the swap or the add is impossible (out of range, breaker, share cap, supply cap, slippage).
 Pairing with idle costs the minter no swap fee and is value-neutral for holders at par.
@@ -487,7 +487,7 @@ ERC-20 transfer per token; revised on 2026-11-25 from 450k/500k after measuremen
   `burnDelay == 0` (such a request would mature at once and stay an instant exit after the delay is
   raised, audit 2026-11-26 L-04). **Partial:** a request made under any `burnDelay > 0` still never
   expires once matured, so a parked request remains an instant exit (re-audit 2026-11-27 N-03; an
-  execution window is open for the owner's decision). Otherwise it moves `x` noUSD from the
+  execution window was deferred by the owner on 2026-12-01; required before `burnDelay` is raised). Otherwise it moves `x` noUSD from the
   holder to the manager with the manager-only `token.pullToManager` (no approval needed) (settles the holder; their accrued stays claimable with `claim`; the escrow is
   excluded and stops accruing); `escrowed += x`; pushes
   `{owner, to, x, readyAt = now + burnDelay, minOut}`.
