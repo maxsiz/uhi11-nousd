@@ -12,34 +12,47 @@ npm run lint && npm run typecheck && npm run test:run && npm run build
 
 ## Demo mode
 
-The contracts are not deployed yet, so the app runs in demo mode by default
-(`NEXT_PUBLIC_DEMO` unset or anything but `0`):
+The app runs in demo mode by default (`NEXT_PUBLIC_DEMO` unset or anything but `0`):
 
 - the wallet is wagmi's `mock` connector with a fixed demo address;
 - every number comes from `src/lib/data/mock.ts` (the design's own data), previews from `src/lib/preview.ts`;
 - transactions are simulated (`src/lib/tx.ts`), and the **Prototype states** dock switches wallet kind,
   mint outcome, redeem delay and a frozen-USDT recipient.
 
-With `NEXT_PUBLIC_DEMO=0` the app uses the injected wallet; sending refuses with
-"not deployed" until addresses are wired.
+## Live mode (`NEXT_PUBLIC_DEMO=0`)
 
-## Moving to on-chain data
+The app reads the deployed contracts and sends real transactions from the injected wallet. Networks
+and their addresses: `src/lib/chain/config.ts` (Arbitrum, Unichain Sepolia; Ethereum turns on once
+`deployments/1.json` exists). After a deploy or a contract change:
 
-| Screen data | Source once deployed |
+```bash
+forge build                  # in the repo root
+npm run sync-contracts       # ABIs + deployments/*.json → src/lib/chain/generated.ts
+```
+
+| Screen data | Source |
 |---|---|
-| balance, unclaimed, opted-in | `NoUSD.balanceOf`, `NoUSDPositionManager` account view |
-| supply, cap, backing, pools, idle | `NoUSD.totalSupply`, `Registry` params, manager book + `StateView` |
-| mint / redeem preview | `eth_call` simulation of `mint` / `redeem` with `minOut` |
-| price guard | deployed unisafe `IPriceOracle.check` |
-| governance queue | `Registry` timelock events |
+| balance, unclaimed, earning on/off | `NoUSD.balanceOf`, `pendingAccrued`, `isExcluded` |
+| supply, cap, backing, basket | `NoUSD` totals, `Registry.params`, positions (`positionLiquidity` × `StateView.getSlot0`, `chain/v4math.ts`) + `idle` |
+| pools, price vs par, share | `Registry.pool`, `parTick`, `StateView` |
+| price guard | deployed unisafe `IPriceOracle.check(key, false, 0, 0)` |
+| mint quote | `eth_call` of `mint` once balance and allowance cover it; before that, deposit at par minus the mint fee |
+| redeem / claim minimum | (x + accrued) / D of the backing, minus slippage |
+| governance | `Registry.params`, `owner`; the timelock queue links to the registry on the explorer |
 
-Not wired yet: ENS resolution for custom recipients (any `*.eth` is accepted as typed).
+Not wired yet: APR and last sync (need event history, shown as "—"), activity before this session
+(on the explorer), ENS recipients (live mode takes a 0x address), pending redeems from earlier sessions
+(only matters once `burnDelay` > 0). Testnet stables have a "Get 1,000 test …" faucet button on Mint.
+
+`NEXT_PUBLIC_E2E_ACCOUNT=0x…` (dev only) connects the mock connector as that address in live mode, to
+check the screens against a funded account; it cannot sign.
 
 ## RPC
 
 wagmi talks to the same-origin proxy `/api/rpc/<chainId>` (`src/app/api/rpc`). The proxy reads the
 upstream URL from a server-only variable (`MAINNET_RPC_URL`, `UNICHAIN_RPC_URL`, `ARBITRUM_RPC_URL`,
-`BASE_RPC_URL`, each with an optional `<VAR>_FALLBACK` used on 429), refuses broadcasting and debug
+`BASE_RPC_URL`, `UNICHAIN_SEPOLIA_RPC_URL`, each with an optional `<VAR>_FALLBACK` used on 429; Arbitrum and
+Unichain Sepolia fall back to their public endpoints when unset), refuses broadcasting and debug
 methods, caps body and batch size and rate-limits per client (`src/lib/server/rpc.ts`).
 
 ## Production

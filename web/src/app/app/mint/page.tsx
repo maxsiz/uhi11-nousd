@@ -2,56 +2,109 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CheckBadge, Chevron, Cta, Diamond, LiveDot, NoticeCard, PairChips, TokenChip } from "@/components/ui";
+import { CheckBadge, Chevron, Cta, Diamond, LiveDot, NoticeCard, PairChips, TokenChip, TxLink } from "@/components/ui";
+import { CHAIN_CONFIG } from "@/lib/chain/config";
+import { useMintQuote } from "@/lib/chain/useMintQuote";
+import { num18 } from "@/lib/chain/useOnchain";
+import { minOutOf, toTxError, useChainTx } from "@/lib/chain/useTx";
 import { DEMO_ROUTER } from "@/lib/data/mock";
 import type { Sym } from "@/lib/data/types";
 import { mintNotice, type MintNoticeKey } from "@/lib/errors";
 import { cleanAmountInput, fmt, parseAmount } from "@/lib/format";
-import { mintBlock, mintPreview } from "@/lib/preview";
+import { mintBlock, mintPreview, type MintBlock } from "@/lib/preview";
 import { useApp } from "@/lib/state";
 import { PERMIT } from "@/lib/tokens";
 import { sendTx } from "@/lib/tx";
+import { IS_DEMO } from "@/lib/wagmi";
 import { useWallet } from "@/lib/wallet";
 
 type Stage = "idle" | "pending" | "success" | "error";
 
 const SLIPS = ["0.05", "0.1", "0.5"];
 
+/** Mint errors the contract can answer a quote with, and the notice each one shows. */
+const QUOTE_BLOCK: Record<string, MintBlock> = { OracleNoOpinion: "closed", MintPaused: "paused", PegCheckFailed: "offpeg", SupplyCapExceeded: "cap" };
+
 export default function Mint() {
   const app = useApp();
   const wallet = useWallet();
+  const tx = useChainTx();
+  const live = !IS_DEMO;
   const c = app.chain;
   const [tokenPick, setTokenPick] = useState<Sym>("USDC");
-  const [amountTxt, setAmountTxt] = useState("10,000");
+  const [amountTxt, setAmountTxt] = useState(live ? "100" : "10,000");
   const [stage, setStage] = useState<Stage>("idle");
   const [err, setErr] = useState<"slippage" | "expired" | null>(null);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
   const [approved, setApproved] = useState<Partial<Record<Sym, boolean>>>({});
   const [settings, setSettings] = useState(false);
   const [tokOpen, setTokOpen] = useState(false);
-  const [done, setDone] = useState<{ recv: number; amt: number; token: Sym; refund: number; pair: Sym } | null>(null);
+  const [done, setDone] = useState<{ recv: number; amt: number; token: Sym; refund: number; pair: Sym; tx: string; url: string } | null>(null);
 
   const token = c.mintable.includes(tokenPick) ? tokenPick : c.mintable[0];
   const amount = parseAmount(amountTxt);
   const slip = parseAmount(app.slippage);
-  const p = mintPreview(c, token, amount, slip);
-  const block = mintBlock(c, token, p.supplyAfter, { paused: app.demoMint === "paused", usdtOffPar: app.demoMint === "offpeg" });
+  const tInfo = app.onchain.tokens.find((t) => t.sym === token);
+  const amountRaw = live && token ? tx.units(token, amountTxt) : 0n;
+  const quote = useMintQuote(token, amountRaw, live && stage !== "pending");
+  if (!token || c.pools.length === 0) {
+    return <section className="mt-6 rounded-[20px] border border-line bg-s1 p-6 text-[14px] text-tx2">No stable is mintable on {c.name} right now.</section>;
+  }
+  const demoP = mintPreview(c, token, amount, slip);
+  // Live: the contract's own answer when it can be simulated, else the deposit at par minus the mint fee.
+  const liveRecv = num18(quote.out ?? quote.estimate);
+  const p = live ? { ...demoP, receive: liveRecv, refund: 0, minReceived: liveRecv * (1 - slip / 100), supplyAfter: c.supply + liveRecv } : demoP;
+  const quoteBlock = live && quote.errorName ? QUOTE_BLOCK[quote.errorName] : undefined;
+  const offPar = live && c.pools.some((x) => x.status === "Active" && x.pair.includes(token) && x.guard === "Off par");
+  const block =
+    quoteBlock ??
+    mintBlock(c, token, p.supplyAfter, live ? { paused: app.onchain.mintPaused, usdtOffPar: false } : { paused: app.demoMint === "paused", usdtOffPar: app.demoMint === "offpeg" }) ??
+    (offPar ? "offpeg" : null);
   const wrong = wallet.kind === "wrong";
   const balance = c.bal[token] ?? 0;
-  const permit = !!PERMIT[token];
-  const needApprove = !permit && !approved[token];
+  const permit = !live && !!PERMIT[token];
+  const needApprove = live ? !!tInfo && amountRaw > 0n && tInfo.allowance < amountRaw : !permit && !approved[token];
 
   let noticeKey: MintNoticeKey | null = null;
   if (stage === "error" && err) noticeKey = err;
   else if (block) noticeKey = block;
   const notice = noticeKey
     ? mintNotice(noticeKey, { token, chain: c.name, deadlineMin: app.deadline, mintableLeft: Math.max(0, c.cap - c.supply) })
-    : null;
+    : stage === "error" && errMsg
+      ? { tone: "danger" as const, title: errMsg, body: "Nothing was spent." }
+      : null;
+
+  const fail = (e: unknown) => {
+    const te = toTxError(e);
+    if (te.errorName === "UserRejected") {
+      setStage("idle");
+      app.showToast(te.message);
+      return;
+    }
+    setErr(te.errorName === "Slippage" ? "slippage" : te.errorName === "Expired" ? "expired" : null);
+    setErrMsg(te.message);
+    setStage("error");
+  };
 
   const doMint = async () => {
     setStage("pending");
     setErr(null);
+    setErrMsg(null);
     setSettings(false);
     setTokOpen(false);
+    if (live) {
+      try {
+        const sent = await tx.mint(token, amountRaw, minOutOf(quote.out ?? quote.estimate, app.slippage));
+        const recv = num18(sent.result as bigint);
+        setDone({ recv, amt: amount, token, refund: 0, pair: p.pair, tx: sent.short, url: sent.url });
+        setStage("success");
+        app.addActivity({ type: "Mint", detail: `${fmt(amount)} ${token}`, amt: `+${fmt(recv)}`, time: "Just now", tx: sent.short, url: sent.url });
+        app.showToast("Mint confirmed · noUSD added to wallet");
+      } catch (e) {
+        fail(e);
+      }
+      return;
+    }
     try {
       await sendTx(c.name);
     } catch (e) {
@@ -64,11 +117,22 @@ export default function Mint() {
       setStage("error");
       return;
     }
-    setDone({ recv: p.receive, amt: amount, token, refund: p.refund, pair: p.pair });
+    setDone({ recv: p.receive, amt: amount, token, refund: p.refund, pair: p.pair, tx: "0x9a1f…4c02", url: "" });
     setStage("success");
     app.addHeld(p.receive);
     app.addActivity({ type: "Mint", detail: `${fmt(amount)} ${token} in ${p.pool.pair.join(" / ")}`, amt: `+${fmt(p.receive)}`, time: "Just now", tx: "0x9a1f…4c02" });
     app.showToast("Mint confirmed · noUSD added to wallet");
+  };
+
+  const doFaucet = async () => {
+    setStage("pending");
+    try {
+      await tx.faucet(token);
+      app.showToast(`1,000 test ${token} sent to your wallet`);
+    } catch (e) {
+      app.showToast(toTxError(e).message);
+    }
+    setStage("idle");
   };
 
   let cta = "";
@@ -94,10 +158,11 @@ export default function Mint() {
     act = async () => {
       setStage("pending");
       try {
-        await sendTx(c.name, 900);
+        if (live) await tx.approve(token, amountRaw);
+        else await sendTx(c.name, 900);
       } catch (e) {
         setStage("idle");
-        app.showToast((e as Error).message);
+        app.showToast(live ? toTxError(e).message : (e as Error).message);
         return;
       }
       setStage("idle");
@@ -109,14 +174,15 @@ export default function Mint() {
     act = () => void doMint();
   }
 
-  const capNow = (c.supply / c.cap) * 100;
-  const capAfter = Math.min(100, (p.supplyAfter / c.cap) * 100);
+  const capNow = c.cap > 0 ? (c.supply / c.cap) * 100 : 0;
+  const capAfter = c.cap > 0 ? Math.min(100, (p.supplyAfter / c.cap) * 100) : 0;
   const overCap = p.supplyAfter > c.cap;
   const guardShut = block === "closed" || block === "offpeg" || block === "paused";
   const guardTxt =
     block === "closed" ? `No fresh price for ${token} — mint closed` : block === "offpeg" ? `${token} off par — mint closed` : block === "paused" ? "Mint paused by governance" : `Mint open for ${token}`;
-  const showSteps = !permit && !block && !wrong;
+  const showSteps = needApprove && !permit && !block && !wrong;
   const permitNote = permit && !block && !wrong && amount > 0 ? `${token} supports permit — approve and mint in one signature.` : "";
+  const faucet = live && CHAIN_CONFIG[app.chainKey].faucet && !wrong;
 
   return (
     <section className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-5 md:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
@@ -185,11 +251,9 @@ export default function Mint() {
             <CheckBadge />
             <span className="font-display text-[20px] font-semibold">Minted {fmt(done.recv)} noUSD</span>
             <span className="text-[13.5px] text-tx2">
-              {fmt(done.amt)} {done.token} deposited · {fmt(done.refund)} {done.pair} refunded to your wallet
+              {fmt(done.amt)} {done.token} deposited{live ? " · any leftover was refunded to your wallet" : ` · ${fmt(done.refund)} ${done.pair} refunded to your wallet`}
             </span>
-            <a href="#" onClick={(e) => { e.preventDefault(); app.showToast("Opens the explorer"); }} className="num text-[12.5px]">
-              View transaction 0x9a1f…4c02 ↗
-            </a>
+            <TxLink tx={done.tx} url={done.url} />
             <div className="flex items-center gap-2 rounded-[12px] border border-line bg-s2 px-[14px] py-[10px] text-[13px]">
               <LiveDot /> noUSD added to wallet · earning from the next sync
             </div>
@@ -288,6 +352,11 @@ export default function Mint() {
             )}
             <Cta label={cta} onClick={act} disabled={disabled} />
             {permitNote && <span className="-mt-[6px] text-center text-[12px] text-tx2">{permitNote}</span>}
+            {faucet && (
+              <button type="button" onClick={() => void doFaucet()} disabled={stage === "pending"} className="btn-secondary self-center px-4 py-[9px] text-[13px]">
+                Get 1,000 test {token}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -295,13 +364,20 @@ export default function Mint() {
       <div className="flex flex-col gap-1 rounded-[20px] border border-line bg-s1 p-4 md:p-[22px]">
         <span className="label pb-2 text-[12px] tracking-[.08em]">Preview · updates live</span>
         <div className="row py-3">
-          <span className="text-[13.5px] text-tx2">Goes to pool</span>
+          <span className="text-[13.5px] text-tx2">{live ? "Likely pool" : "Goes to pool"}</span>
           <span className="flex items-center gap-2">
             <PairChips pair={p.pool.pair} size={20} />
             <span className="pl-[6px] font-semibold">{p.pool.pair.join(" / ")}</span>
             <span className="num rounded-[8px] border border-line2 px-[7px] py-[2px] text-[12px] text-tx2">{p.pool.fee}</span>
           </span>
         </div>
+        {live ? (
+          <div className="row py-3">
+            <span className="text-[13.5px] text-tx2">Pairing</span>
+            <span className="num min-w-0 truncate text-[13px] text-tx2">idle first, the rest swapped in the cheapest pool</span>
+          </div>
+        ) : (
+          <>
         <div className="row py-3">
           <span className="text-[13.5px] text-tx2">Pairing</span>
           <span
@@ -315,17 +391,18 @@ export default function Mint() {
           <span className="text-[13.5px] text-tx2">Swap cost</span>
           <span className="num text-[13px]">{p.swap > 0 ? `≈ 0.02 % · $${fmt(p.swapCost)}` : "none"}</span>
         </div>
+          </>
+        )}
         <div className="row items-baseline py-[14px]">
           <span className="text-[14px] font-semibold">You receive</span>
           <span className="font-display text-[24px] font-semibold tabular-nums tracking-[-.02em]">
-            ≈ {fmt(p.receive)} <span className="text-[14px] text-accent">noUSD</span>
+            {live && quote.out !== undefined ? "" : "≈ "}
+            {fmt(p.receive)} <span className="text-[14px] text-accent">noUSD</span>
           </span>
         </div>
         <div className="row py-[10px]">
           <span className="text-[13.5px] text-tx2">Refund (leftover)</span>
-          <span className="num text-[13px]">
-            ≈ {fmt(p.refund)} {p.pair}
-          </span>
+          <span className="num text-[13px]">{live ? "to your wallet, if any" : `≈ ${fmt(p.refund)} ${p.pair}`}</span>
         </div>
         <div className="row py-[10px]">
           <span className="text-[13.5px] text-tx2">Minimum received ({app.slippage} %)</span>
@@ -364,8 +441,8 @@ export default function Mint() {
             <span className="break-all text-tx">{p.pool.id}</span>
             <span>Range</span>
             <span className="text-tx">{p.pool.ticks}</span>
-            <span>Router</span>
-            <span className="break-all text-tx">{DEMO_ROUTER}</span>
+            <span>{live ? "Manager" : "Router"}</span>
+            <span className="break-all text-tx">{live ? CHAIN_CONFIG[app.chainKey].deployment?.manager : DEMO_ROUTER}</span>
           </div>
         )}
       </div>

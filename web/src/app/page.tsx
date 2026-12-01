@@ -5,7 +5,7 @@ import { useState } from "react";
 import { LiveDot, PairChips, Skeleton, TokenChip } from "@/components/ui";
 import { UnlockCycle } from "@/components/UnlockCycle";
 import { FAQ } from "@/lib/data/mock";
-import { duration, fmt } from "@/lib/format";
+import { agoOrDash, fmt, pctOrDash, ratio } from "@/lib/format";
 import { basketByToken } from "@/lib/preview";
 import { useApp, useMountedAt, useNow } from "@/lib/state";
 
@@ -48,7 +48,7 @@ export default function Landing() {
   const t0 = useMountedAt();
   const [faq, setFaq] = useState(0);
 
-  const sinceSync = (c.lastSyncAgoMs + (now - t0)) % c.periodMs;
+  const sinceSync = (c.lastSyncAgoMs + (now - t0)) % c.periodMs; // NaN when unknown (live mode)
   const basket = basketByToken(c);
   const colors: Record<string, string> = { USDC: "#2775CA", USDT: "#26A17B", DAI: "#F5AC37", USDe: "#111111", USDS: "#F4B731", RLUSD: "#0B1F3A" };
   const bar = basket.map((b) => ({ sym: b.sym, pct: b.pct, color: colors[b.sym] }));
@@ -58,9 +58,9 @@ export default function Landing() {
   const strip: { label: string; value: string; accent?: boolean }[] = [
     { label: "noUSD supply", value: fmt(c.supply) },
     { label: "Backing at par", value: fmt(c.backing) },
-    { label: "Holder APR · 7d", value: `${c.apr7.toFixed(1)} %`, accent: true },
+    { label: "Holder APR · 7d", value: pctOrDash(c.apr7), accent: true },
     { label: "Pools", value: `${active} active · ${c.pools.length - active} exit-only` },
-    { label: "Last sync", value: `${duration(sinceSync)} ago` },
+    { label: "Last sync", value: agoOrDash(sinceSync) },
   ];
 
   return (
@@ -190,7 +190,7 @@ export default function Landing() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-display text-[30px] font-semibold tabular-nums tracking-[-.02em]">${fmt(c.backing)}</span>
             <span className="text-[13px] text-tx2">
-              backing at par · <span className="num text-accent">{((c.backing / c.supply) * 100).toFixed(2)} %</span> of supply
+              backing at par · <span className="num text-accent">{pctOrDash(ratio(c.backing, c.supply) * 100, 2)}</span> of supply
             </span>
           </div>
           <StackedBar parts={bar} height={14} />
@@ -217,7 +217,7 @@ export default function Landing() {
                       {p.pair.join(" / ")} <span className="num text-[11.5px] font-normal text-tx2">{p.fee}</span>
                     </span>
                     <span className="num text-[13px]">${fmt(p.pos)}</span>
-                    <span className="num w-[52px] text-right text-[12px] text-tx2">{((p.pos / c.backing) * 100).toFixed(1)} %</span>
+                    <span className="num w-[52px] text-right text-[12px] text-tx2">{pctOrDash(ratio(p.pos, c.backing) * 100)}</span>
                   </div>
                 ))}
               <div className="flex items-center gap-[10px] border-t border-line py-[10px]">
@@ -226,7 +226,7 @@ export default function Landing() {
                   Idle <span className="num text-[11.5px] font-normal text-tx2">PoolManager</span>
                 </span>
                 <span className="num text-[13px]">${fmt(idleSum)}</span>
-                <span className="num w-[52px] text-right text-[12px] text-tx2">{((idleSum / c.backing) * 100).toFixed(1)} %</span>
+                <span className="num w-[52px] text-right text-[12px] text-tx2">{pctOrDash(ratio(idleSum, c.backing) * 100)}</span>
               </div>
             </div>
           </div>

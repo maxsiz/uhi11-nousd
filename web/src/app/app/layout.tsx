@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { WarnIcon } from "@/components/ui";
 import { shortAddr } from "@/lib/format";
 import { useApp } from "@/lib/state";
+import { IS_DEMO } from "@/lib/wagmi";
 import { useWallet } from "@/lib/wallet";
 
 const TABS: [string, string][] = [
@@ -75,7 +76,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {wallet.connected ? (
+      {wallet.connected && !IS_DEMO && !app.onchain.ready ? (
+        <div className="mx-auto mt-10 flex max-w-[520px] flex-col items-center gap-3 rounded-[20px] border border-line bg-s1 p-[34px] text-center text-[14px] text-tx2">
+          {app.onchain.error ? `Couldn't read noUSD on ${c.name}. Retrying…` : `Reading noUSD on ${c.name}…`}
+        </div>
+      ) : wallet.connected ? (
         children
       ) : (
         <div className="mx-auto mt-10 flex max-w-[520px] flex-col items-center gap-[14px] rounded-[20px] border border-line bg-s1 p-[34px] text-center">

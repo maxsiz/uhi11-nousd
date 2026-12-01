@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { isAddress, parseUnits, type Address } from "viem";
 import { DestinationPicker, useDestination } from "@/components/Destination";
-import { CheckBadge, Cta, NoUSDChip, TokenChip } from "@/components/ui";
+import { CheckBadge, Cta, NoUSDChip, TokenChip, TxLink } from "@/components/ui";
 import { cleanAmountInput, duration, fmt, parseAmount, shortAddr } from "@/lib/format";
 import { redeemPreview } from "@/lib/preview";
 import { useApp, useNow } from "@/lib/state";
+import { minOutOf, toTxError, useChainTx } from "@/lib/chain/useTx";
 import { sendTx } from "@/lib/tx";
+import { IS_DEMO } from "@/lib/wagmi";
 import { useWallet } from "@/lib/wallet";
 
 type Stage = "idle" | "pending" | "success" | "refused";
@@ -23,6 +26,9 @@ export default function Redeem() {
   const [amountTxt, setAmountTxt] = useState("1,000");
   const [stage, setStage] = useState<Stage>("idle");
   const [doneTxt, setDoneTxt] = useState("");
+  const [doneTx, setDoneTx] = useState<{ tx: string; url?: string }>({ tx: "0x3d07…be91" });
+  const tx = useChainTx();
+  const live = !IS_DEMO;
 
   const contract = wallet.kind === "contract";
   const unc = !contract || app.optedIn ? app.unclaimed : 0;
@@ -30,7 +36,49 @@ export default function Redeem() {
   const r = redeemPreview(c, x, app.held, unc);
   const wrong = wallet.kind === "wrong";
 
+  const toAddr = (app.dest === "wallet" ? wallet.address : app.custom.trim()) as Address;
+  // Live mode sends to a 0x address only: ENS is not resolved yet.
+  const liveToOk = !live || isAddress(toAddr);
+  let xRaw = 0n;
+  try {
+    xRaw = parseUnits(amountTxt.replace(/,/g, "") || "0", 18);
+  } catch {
+    xRaw = 0n;
+  }
+
+  const doRedeemLive = async () => {
+    setStage("pending");
+    const o = app.onchain;
+    // Burn pays (x + accrued) / D of every position and idle; its value at par is that share of the backing.
+    const expected = o.denominator > 0n ? ((xRaw + o.account.accrued) * o.backing18) / o.denominator : 0n;
+    const minOut = minOutOf(expected, app.slippage);
+    try {
+      if (app.redeemDelay) {
+        const sent = await tx.requestBurn(xRaw, toAddr, minOut);
+        app.setPending((p) => [{ id: Number(sent.result), amt: x, readyAt: Date.now() + o.burnDelay * 1000, to: d.shortTo }, ...p]);
+        setStage("idle");
+        app.showToast(`Redeem requested · ready in ${duration(o.burnDelay * 1000)}`);
+        return;
+      }
+      const sent = await tx.burn(xRaw, toAddr, minOut);
+      setDoneTxt(`${fmt(x)} noUSD redeemed for ${c.basket.length} tokens + ${fmt(r.included)} earnings, sent to ${d.shortTo}.`);
+      setDoneTx({ tx: sent.short, url: sent.url });
+      setStage("success");
+      app.addActivity({ type: "Redeem", detail: `Basket to ${d.shortTo}`, amt: `−${fmt(x)}`, time: "Just now", tx: sent.short, url: sent.url });
+      app.showToast(`Redeem confirmed → ${d.shortTo}`);
+    } catch (e) {
+      const te = toTxError(e);
+      if (te.errorName === "PayoutFailed") {
+        setStage("refused");
+        return;
+      }
+      setStage("idle");
+      app.showToast(te.message);
+    }
+  };
+
   const doRedeem = async () => {
+    if (live) return doRedeemLive();
     setStage("pending");
     try {
       await sendTx(c.name);
@@ -74,11 +122,14 @@ export default function Redeem() {
   } else if (x > app.held + 1e-9) {
     cta = "Not enough noUSD";
     disabled = true;
-  } else if (!d.valid) {
-    cta = "Enter a valid address";
+  } else if (!d.valid || !liveToOk) {
+    cta = live && d.valid ? "Enter a 0x address" : "Enter a valid address";
+    disabled = true;
+  } else if (live && app.redeemDelay && x < 1) {
+    cta = "A request is at least 1 noUSD";
     disabled = true;
   } else if (app.redeemDelay) {
-    cta = "Request redeem · ready in 24 h";
+    cta = `Request redeem · ready in ${live ? duration(app.onchain.burnDelay * 1000) : "24 h"}`;
     act = () => void doRedeem();
   } else {
     cta = app.dest === "wallet" ? "Redeem to my wallet" : `Redeem to ${d.shortTo}`;
@@ -98,9 +149,7 @@ export default function Redeem() {
             <CheckBadge />
             <span className="font-display text-[20px] font-semibold">Basket sent</span>
             <span className="text-[13.5px] text-tx2">{doneTxt}</span>
-            <a href="#" onClick={(e) => { e.preventDefault(); app.showToast("Opens the explorer"); }} className="num text-[12.5px]">
-              View transaction 0x3d07…be91 ↗
-            </a>
+            <TxLink tx={doneTx.tx} url={doneTx.url} />
             <button type="button" onClick={() => setStage("idle")} className="btn-secondary mt-[6px] px-4 py-[10px]">
               Done
             </button>
@@ -145,9 +194,11 @@ export default function Redeem() {
                   <path d="m15 9-6 6M9 9l6 6" />
                 </svg>
                 <div className="flex flex-1 flex-col gap-2">
-                  <span className="text-[13.5px] font-bold text-danger">USDT refused to send to {shortAddr(wallet.address)}</span>
+                  <span className="text-[13.5px] font-bold text-danger">
+                    {live ? "A token" : "USDT"} refused to send to {shortAddr(toAddr)}
+                  </span>
                   <span className="text-[13px] leading-normal text-tx2">
-                    The address is frozen by USDT, so the whole redeem was cancelled — nothing left your wallet. Redeem to another address.
+                    The address is frozen by {live ? "one of the basket tokens" : "USDT"}, so the whole redeem was cancelled — nothing left your wallet. Redeem to another address.
                   </span>
                   <button
                     type="button"
@@ -170,7 +221,7 @@ export default function Redeem() {
                   <path d="M12 6v6l4 2" />
                 </svg>
                 <span>
-                  <b className="text-warn">Redeem delay is 24 h on {c.name}.</b>{" "}
+                  <b className="text-warn">Redeem delay is {live ? duration(app.onchain.burnDelay * 1000) : "24 h"} on {c.name}.</b>{" "}
                   <span className="text-tx2">Your noUSD is held until then and stops earning; the payout is computed when it executes.</span>
                 </span>
               </div>
@@ -250,7 +301,17 @@ export default function Redeem() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
+                      if (live) {
+                        try {
+                          await (ready ? tx.executeBurn(BigInt(p.id)) : tx.cancelBurn(BigInt(p.id)));
+                          app.setPending((q) => q.filter((y) => y.id !== p.id));
+                          app.showToast(ready ? `Redeem executed → ${p.to}` : "Request cancelled · noUSD returned");
+                        } catch (e) {
+                          app.showToast(toTxError(e).message);
+                        }
+                        return;
+                      }
                       app.setPending((q) => q.filter((y) => y.id !== p.id));
                       if (ready) {
                         app.showToast(`Redeem executed → ${p.to}`);

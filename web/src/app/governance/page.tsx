@@ -1,9 +1,11 @@
 "use client";
 
+import { explorerAddr } from "@/lib/chain/config";
 import { DEMO_SAFE } from "@/lib/data/mock";
 import type { QueueItem, QueueStatus } from "@/lib/data/types";
 import { duration, fmt, shortAddr } from "@/lib/format";
 import { useApp, useMountedAt, useNow } from "@/lib/state";
+import { IS_DEMO } from "@/lib/wagmi";
 
 const H = 36e5;
 
@@ -20,7 +22,23 @@ export default function Governance() {
   const t0 = useMountedAt();
   const c = app.chain;
 
-  const params: [string, string, string, boolean][] = [
+  const live = !IS_DEMO;
+  const rp = app.onchain.params;
+  const bps = (v: number) => `${(v / 100).toFixed(2).replace(/\.?0+$/, "")} %`;
+  const hours = (s: number) => (s === 0 ? "0" : s % 86400 === 0 ? `${s / 86400} d` : `${(s / 3600).toFixed(0)} h`);
+  const owner = live ? (app.onchain.owner ?? "") : DEMO_SAFE;
+  const liveParams: [string, string, string, boolean][] = rp
+    ? [
+        ["Redeem delay", hours(rp.burnDelay), "≤ 7 days", rp.burnDelay > 0],
+        ["Mint fee", bps(rp.mintFeeBps), "≤ 0.5 %", false],
+        ["Protocol fee", bps(rp.protocolFeeBps), "≤ 10 %", false],
+        ["Depeg threshold", bps(rp.depegBps), "0.01 – 2 %", false],
+        ["Pool share cap", bps(rp.maxPoolShareBps), "≤ 50 %", false],
+        ["Supply cap", `${fmt(c.cap, 0)} noUSD`, "owner-set · raises wait 48 h", false],
+        ["Mint paused", rp.mintPaused ? "Yes" : "No", "redeem & claim: never", rp.mintPaused],
+      ]
+    : [];
+  const demoParams: [string, string, string, boolean][] = [
     ["Redeem delay", app.redeemDelay ? "24 h" : "0", "≤ 7 days", app.redeemDelay],
     ["Mint fee", "0 %", "≤ 0.5 %", false],
     ["Protocol fee", "0 %", "≤ 10 %", false],
@@ -29,13 +47,16 @@ export default function Governance() {
     ["Supply cap", `${fmt(c.cap, 0)} noUSD`, "owner-set · raises wait 48 h", false],
     ["Mint paused", app.demoMint === "paused" ? "Yes" : "No", "redeem & claim: never", app.demoMint === "paused"],
   ];
+  const params = live ? liveParams : demoParams;
 
-  const queue: QueueItem[] = [
+  const demoQueue: QueueItem[] = [
     { title: "Raise supply cap", from: fmt(c.cap, 0), to: fmt(c.cap * 2.5, 0), loosens: true, status: "queued", when: `executes in ${duration(t0 + 31 * H - now)}` },
     { title: "Raise pool share cap", from: "30 %", to: "35 %", loosens: true, status: "executable", when: "delay passed · Nov 24" },
     { title: "Lower depeg threshold", from: "0.6 %", to: "0.5 %", loosens: false, status: "executed", when: "applied Nov 12" },
     { title: "Allow mint in USDS / RLUSD", from: "off", to: "on", loosens: true, status: "cancelled", when: "cancelled Nov 3" },
   ];
+  // Live: the queue is the registry's Queued/Executed/Cancelled events, read on the explorer for now.
+  const queue = live ? [] : demoQueue;
 
   return (
     <section className="flex flex-col gap-5 pt-[34px]">
@@ -71,8 +92,8 @@ export default function Governance() {
           <div className="flex flex-col gap-[10px] rounded-[18px] border border-line bg-s1 px-5 py-[18px]">
             <span className="label text-[12px] tracking-[.08em]">Owner</span>
             <span className="flex flex-wrap items-center gap-[10px]">
-              <span className="font-display text-[17px] font-semibold">Safe · 2-of-3</span>
-              <span className="num break-all text-[12.5px] text-tx2">{app.advanced ? DEMO_SAFE : shortAddr(DEMO_SAFE)}</span>
+              <span className="font-display text-[17px] font-semibold">{live ? "Owner" : "Safe · 2-of-3"}</span>
+              <span className="num break-all text-[12.5px] text-tx2">{app.advanced ? owner : shortAddr(owner)}</span>
             </span>
             <span className="text-[13px] leading-normal text-tx2">
               Can only change the parameters on the left, within their caps. Cannot move funds, pause redeem or claim, or upgrade contracts.
@@ -97,6 +118,14 @@ export default function Governance() {
           <span className="font-display text-[17px] font-semibold">Timelock queue</span>
           <span className="text-[12.5px] text-tx2">Read-only · executed by the owner after the delay</span>
         </div>
+        {live && (
+          <div className="border-t border-line py-4 text-[13.5px] text-tx2">
+            Queued changes are the registry&apos;s events —{" "}
+            <a href={explorerAddr(app.chainKey, app.onchain.registry ?? "")} target="_blank" rel="noreferrer">
+              open the registry on the explorer ↗
+            </a>
+          </div>
+        )}
         {queue.map((q) => {
           const s = STATUS[q.status];
           return (

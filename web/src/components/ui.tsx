@@ -167,3 +167,13 @@ export function StatTile({ label, value, color, dot }: { label: string; value: s
     </div>
   );
 }
+
+/** "View transaction 0x9a1f…4c02 ↗": a link to the explorer, or plain text when there is none (demo). */
+export function TxLink({ tx, url, label = "View transaction" }: { tx: string; url?: string; label?: string }) {
+  if (!url) return <span className="num text-[12.5px] text-tx2">{`${label} ${tx}`}</span>;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="num text-[12.5px]">
+      {`${label} ${tx} ↗`}
+    </a>
+  );
+}

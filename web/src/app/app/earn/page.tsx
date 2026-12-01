@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { isAddress, type Address } from "viem";
 import { DestinationPicker, useDestination } from "@/components/Destination";
 import { Cta, TokenChip, WarnIcon } from "@/components/ui";
-import { duration, fmt } from "@/lib/format";
+import { minOutOf, toTxError, useChainTx } from "@/lib/chain/useTx";
+import { duration, fmt, pctOrDash } from "@/lib/format";
 import { claimSplit } from "@/lib/preview";
 import { useApp, useMountedAt, useNow } from "@/lib/state";
 import { sendTx } from "@/lib/tx";
+import { IS_DEMO } from "@/lib/wagmi";
 import { useWallet } from "@/lib/wallet";
 
 export default function Earnings() {
@@ -17,15 +20,18 @@ export default function Earnings() {
   const c = app.chain;
   const d = useDestination(wallet.address);
   const [pending, setPending] = useState(false);
+  const tx = useChainTx();
+  const live = !IS_DEMO;
 
   const contract = wallet.kind === "contract";
   const earningOn = !contract || app.optedIn;
   const unc = earningOn ? app.unclaimed : 0;
   const rows = claimSplit(c, unc);
   const sinceSync = c.lastSyncAgoMs + (now - t0);
-  const nextSync = `in ${duration(c.periodMs - (sinceSync % c.periodMs))}`;
+  const nextSync = Number.isFinite(c.periodMs) ? `in ${duration(c.periodMs - (sinceSync % c.periodMs))}` : "on next use";
   const wrong = wallet.kind === "wrong";
   const toLabel = app.dest === "wallet" ? "my wallet" : d.shortTo;
+  const toAddr = (app.dest === "wallet" ? wallet.address : app.custom.trim()) as Address;
 
   let cta = "";
   let act: () => void = () => undefined;
@@ -42,13 +48,26 @@ export default function Earnings() {
   } else if (unc < 0.005) {
     cta = "Nothing to claim yet";
     disabled = true;
-  } else if (!d.valid) {
-    cta = "Enter a valid address";
+  } else if (!d.valid || (live && !isAddress(toAddr))) {
+    cta = live && d.valid ? "Enter a 0x address" : "Enter a valid address";
     disabled = true;
   } else {
     cta = `Claim ${fmt(unc)} to ${toLabel}`;
     act = async () => {
       setPending(true);
+      if (live) {
+        const o = app.onchain;
+        const expected = o.denominator > 0n ? (o.account.accrued * o.backing18) / o.denominator : 0n;
+        try {
+          const sent = await tx.claim(toAddr, minOutOf(expected, app.slippage));
+          app.addActivity({ type: "Claim", detail: `Earnings to ${toLabel}`, amt: fmt(unc), time: "Just now", tx: sent.short, url: sent.url });
+          app.showToast(`Claimed ${fmt(unc)} in stables → ${toLabel}`);
+        } catch (e) {
+          app.showToast(toTxError(e).message);
+        }
+        setPending(false);
+        return;
+      }
       try {
         await sendTx(c.name, 1200);
       } catch (e) {
@@ -64,9 +83,9 @@ export default function Earnings() {
   }
 
   const stats: [string, string, string][] = [
-    ["APR · 7d", `${c.apr7.toFixed(1)} %`, "#34E3AC"],
-    ["APR · 30d", `${c.apr30.toFixed(1)} %`, "#34E3AC"],
-    ["Earning since", earningOn ? (contract ? "today" : c.since) : "not earning", earningOn ? "#EAEEF4" : "#FFC76B"],
+    ["APR · 7d", pctOrDash(c.apr7), "#34E3AC"],
+    ["APR · 30d", pctOrDash(c.apr30), "#34E3AC"],
+    ["Earning since", earningOn ? (contract ? "today" : c.since || "—") : "not earning", earningOn ? "#EAEEF4" : "#FFC76B"],
     ["Next sync", nextSync, "#EAEEF4"],
   ];
 
@@ -85,7 +104,15 @@ export default function Earnings() {
           </div>
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
+              if (live) {
+                try {
+                  await tx.optIn();
+                } catch (e) {
+                  app.showToast(toTxError(e).message);
+                  return;
+                }
+              }
               app.optIn();
               app.showToast("Earning turned on for this contract");
             }}

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CHAIN_ORDER, CHAINS } from "@/lib/data/mock";
 import { shortAddr } from "@/lib/format";
 import { useApp } from "@/lib/state";
 import { useWallet } from "@/lib/wallet";
@@ -103,8 +102,8 @@ export function Header() {
                 <div className="px-[10px] pb-[6px] pt-2 text-[11.5px] leading-[1.45] text-tx2">
                   Each network has its own noUSD. They are separate tokens — there is no bridge.
                 </div>
-                {CHAIN_ORDER.map((k) => {
-                  const x = CHAINS[k];
+                {app.chains.map((x) => {
+                  const k = x.key;
                   const viewing = k === app.chainKey;
                   return (
                     <button
@@ -124,7 +123,7 @@ export function Header() {
                       <span
                         className={`rounded-[20px] border px-2 py-[2px] text-[11px] font-semibold ${x.live ? "border-accent-line text-accent" : "border-line2 text-tx2"}`}
                       >
-                        {!x.live ? "Soon" : viewing ? "Viewing" : "Live"}
+                        {!x.live ? "Soon" : viewing ? "Viewing" : x.testnet ? "Testnet" : "Live"}
                       </span>
                     </button>
                   );

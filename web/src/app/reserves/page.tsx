@@ -1,7 +1,7 @@
 "use client";
 
 import { Diamond, HollowDot, LiveDot, PairChips, Skeleton, TokenChip } from "@/components/ui";
-import { duration, fmt } from "@/lib/format";
+import { agoOrDash, duration, fmt } from "@/lib/format";
 import { useApp, useMountedAt, useNow } from "@/lib/state";
 
 const COLS = "grid-cols-[minmax(0,1.5fr)_minmax(0,.75fr)_minmax(0,.95fr)_minmax(0,.9fr)_minmax(0,1.35fr)_minmax(0,.9fr)_minmax(0,.65fr)_minmax(0,1.2fr)]";
@@ -12,16 +12,17 @@ export default function Reserves() {
   const t0 = useMountedAt();
   const c = app.chain;
   const sinceSync = c.lastSyncAgoMs + (now - t0);
-  const lastSync = `${duration(sinceSync % c.periodMs)} ago`;
-  const nextSync = `in ${duration(c.periodMs - (sinceSync % c.periodMs))}`;
+  const known = Number.isFinite(c.periodMs);
+  const lastSync = known ? agoOrDash(sinceSync % c.periodMs) : "—";
+  const nextSync = known ? `in ${duration(c.periodMs - (sinceSync % c.periodMs))}` : "on next use";
 
   const totals: [string, string, boolean][] = [
     ["Supply", fmt(c.supply), false],
     ["Unclaimed earnings", fmt(c.unclaimed), false],
     ["Treasury accrual", fmt(c.treasury), false],
-    ["Carry", `+${fmt(c.backing - c.supply)}`, false],
+    ["Carry", `${c.backing - c.supply < 0 ? "−" : "+"}${fmt(Math.abs(c.backing - c.supply))}`, false],
     ["Backing at par", fmt(c.backing), false],
-    ["Backing / supply", (c.backing / c.supply).toFixed(4), true],
+    ["Backing / supply", c.supply ? (c.backing / c.supply).toFixed(4) : "—", true],
   ];
 
   const rows = c.pools.map((p) => {
@@ -148,7 +149,9 @@ export default function Reserves() {
         </div>
         <div className="flex flex-col rounded-[18px] border border-line bg-s1 px-5 py-[18px]">
           <span className="font-display text-[16px] font-semibold">Keeper</span>
-          <span className="pb-[10px] pt-1 text-[12.5px] text-tx2">Anyone can call sync; a keeper does it {c.sync}.</span>
+          <span className="pb-[10px] pt-1 text-[12.5px] text-tx2">
+            Anyone can call sync; {known ? `a keeper does it ${c.sync}` : `it also runs ${c.sync}`}.
+          </span>
           <div className="flex justify-between border-t border-line py-[10px] text-[13.5px]">
             <span className="text-tx2">Last sync</span>
             <span className="num">{lastSync}</span>

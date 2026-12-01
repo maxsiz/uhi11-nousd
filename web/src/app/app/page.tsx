@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { Diamond, HollowDot, Skeleton, StatTile } from "@/components/ui";
 import type { ActivityType } from "@/lib/data/types";
-import { fmt } from "@/lib/format";
+import { fmt, pctOrDash, ratio } from "@/lib/format";
 import { useApp } from "@/lib/state";
+import { IS_DEMO } from "@/lib/wagmi";
 import { useWallet } from "@/lib/wallet";
 
 const PILL: Record<ActivityType, string> = {
@@ -35,7 +36,7 @@ export default function Portfolio() {
               <span className="font-display text-[36px] font-semibold tabular-nums tracking-[-.02em] md:text-[42px]">{fmt(app.held)}</span>
             )}
             <span className="text-[13px] text-tx2">
-              ≈ <span className="num">{fmt((app.held * c.backing) / c.supply)}</span> backing at par
+              ≈ <span className="num">{fmt(app.held * (ratio(c.backing, c.supply) || 1))}</span> backing at par
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2 md:contents">
@@ -53,7 +54,7 @@ export default function Portfolio() {
               }
             />
             <StatTile label="Pending redeems" value={String(app.redeemDelay ? app.pending.length : 0)} />
-            <StatTile label="Holder APR · 7d" value={`${c.apr7.toFixed(1)} %`} color="#34E3AC" />
+            <StatTile label="Holder APR · 7d" value={pctOrDash(c.apr7)} color="#34E3AC" />
           </div>
         </div>
         <div className="relative mt-[22px] grid grid-cols-3 gap-2 md:flex md:gap-[10px]">
@@ -82,7 +83,7 @@ export default function Portfolio() {
       <div className="rounded-[18px] border border-line bg-s1 px-4 pb-3 pt-2 md:px-[22px]">
         <div className="flex items-center justify-between pb-[10px] pt-[14px]">
           <span className="font-display text-[17px] font-semibold">Activity</span>
-          <span className="text-[12.5px] text-tx2">{c.name} only</span>
+          <span className="text-[12.5px] text-tx2">{IS_DEMO ? `${c.name} only` : "this session · full history on the explorer"}</span>
         </div>
         {app.activity.length === 0 && (
           <div className="py-[30px] text-center text-[14px] text-tx2">No activity on {c.name} yet. Mint to get started.</div>
@@ -96,16 +97,13 @@ export default function Portfolio() {
             <span className="order-3 col-span-2 text-[13.5px] text-tx2 md:order-none md:col-span-1">{a.detail}</span>
             <span className={`num text-right text-[13.5px] ${a.amt.startsWith("+") ? "text-accent" : "text-tx"}`}>{a.amt}</span>
             <span className="num hidden text-right text-[12px] text-tx2 md:block">{a.time}</span>
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                app.showToast("Opens the explorer");
-              }}
-              className="num hidden text-right text-[12px] md:block"
-            >
-              {a.tx} ↗
-            </a>
+            {a.url ? (
+              <a href={a.url} target="_blank" rel="noreferrer" className="num hidden text-right text-[12px] md:block">
+                {a.tx} ↗
+              </a>
+            ) : (
+              <span className="num hidden text-right text-[12px] text-tx2 md:block">{a.tx}</span>
+            )}
           </div>
         ))}
       </div>
