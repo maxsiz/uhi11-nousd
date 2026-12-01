@@ -12,7 +12,7 @@ import {NoUSDRegistry} from "../src/NoUSDRegistry.sol";
 
 /// @notice Deploys registry → manager → token (spec §2). The launch set of script/config/<chainId>.json is
 /// configured while the registry is still in its setup phase; `setManager` then ends it, and ownership
-/// goes to the Safe (env NOUSD_OWNER, also the treasury) through Ownable2Step.
+/// goes to NOUSD_OWNER (also the treasury; default: the sender) through Ownable2Step.
 contract Deploy is Script {
     /// @dev JSON object keys must be in alphabetical order for abi.decode of parsed JSON.
     struct TokenEntry {
@@ -48,13 +48,44 @@ contract Deploy is Script {
 
     error WiringMismatch();
 
+    /// @notice NOUSD_OWNER (registry owner and treasury) defaults to the sender, who can hand over to a Safe
+    /// later (`transferOwnership` + `acceptOwnership`; the treasury moves with the timelocked `setTreasury`).
+    /// Writes every address to deployments/<chainId>.json.
     function run() external virtual returns (Deployment memory d) {
-        address owner = vm.envAddress("NOUSD_OWNER");
+        address owner = vm.envOr("NOUSD_OWNER", msg.sender);
         Config memory cfg = loadConfig(block.chainid, owner);
         vm.startBroadcast();
         d = deploy(msg.sender, cfg);
-        d.registry.transferOwnership(owner);
+        if (owner != msg.sender) d.registry.transferOwnership(owner); // the owner then calls acceptOwnership
         vm.stopBroadcast();
+        _writeDeployment(d, cfg, owner);
+    }
+
+    /// @dev The chain's own block number from the RPC, a lower bound for indexers. On Arbitrum `block.number`
+    /// is the L1 block number.
+    function _chainBlockNumber() internal returns (uint256 n) {
+        bytes memory r = vm.rpc("eth_blockNumber", "[]");
+        for (uint256 i; i < r.length; ++i) {
+            n = (n << 8) | uint8(r[i]);
+        }
+    }
+
+    function _writeDeployment(Deployment memory d, Config memory cfg, address owner) internal {
+        string memory o = "deployment";
+        vm.serializeUint(o, "chainId", block.chainid);
+        vm.serializeUint(o, "fromBlock", _chainBlockNumber());
+        vm.serializeAddress(o, "poolManager", address(cfg.poolManager));
+        vm.serializeAddress(o, "oracle", cfg.oracle);
+        vm.serializeAddress(o, "owner", owner);
+        vm.serializeAddress(o, "registry", address(d.registry));
+        vm.serializeAddress(o, "manager", address(d.manager));
+        vm.serializeAddress(o, "token", address(d.token));
+        bytes32[] memory ids = new bytes32[](cfg.pools.length);
+        for (uint256 i; i < cfg.pools.length; ++i) {
+            ids[i] = keccak256(abi.encode(poolKey(cfg.pools[i])));
+        }
+        string memory json = vm.serializeBytes32(o, "poolIds", ids);
+        vm.writeJson(json, string.concat("deployments/", vm.toString(block.chainid), ".json"));
     }
 
     function loadConfig(uint256 chainId, address treasury) public view returns (Config memory cfg) {
