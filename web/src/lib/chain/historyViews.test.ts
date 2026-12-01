@@ -22,7 +22,7 @@ const ctx = { account: ME, manager: MAN, explorer: "https://etherscan.io", sym: 
 describe("history views", () => {
   it("lists the account's mints, sends and claims, newest first, without mint/escrow transfers", () => {
     const h: History = {
-      from: 1n, to: 10n, truncated: false, headTime: 1000, times: { "2": 100, "3": 200 },
+      from: 1n, to: 10n, truncated: false, source: "logs", headTime: 1000, times: { "2": 100, "3": 200 },
       events: [
         ev("Minted", 2, { minter: ME, to: ME, token: USDT, amountIn: 6_000_000n, out: 6n * E18, addPool: "0xab" }),
         ev("Transfer", 2, { from: "0x0000000000000000000000000000000000000000", to: ME, value: 6n * E18 }),
@@ -41,7 +41,7 @@ describe("history views", () => {
 
   it("keeps only open redeem requests of the account", () => {
     const h: History = {
-      from: 1n, to: 10n, truncated: false, headTime: 0, times: {},
+      from: 1n, to: 10n, truncated: false, source: "logs", headTime: 0, times: {},
       events: [
         ev("BurnRequested", 2, { id: 0n, owner: ME, to: ME, x: E18, readyAt: 50n }),
         ev("BurnRequested", 2, { id: 1n, owner: ME, to: ME, x: 2n * E18, readyAt: 60n }),
@@ -54,7 +54,7 @@ describe("history views", () => {
   it("annualizes the accumulator and needs enough history", () => {
     const day = 86_400;
     const h: History = {
-      from: 1n, to: 10n, truncated: false, headTime: 10 * day, times: { "1": 0, "5": 9 * day },
+      from: 1n, to: 10n, truncated: false, source: "logs", headTime: 10 * day, times: { "1": 0, "5": 9 * day },
       // 0.001 noUSD earned per noUSD in the last 7 days (the whole growth happened inside them)
       events: [ev("Synced", 5, { value: 1n, cut: 0n }), ev("Distributed", 5, { value: 1n, distributed: 1n, accPerShare: E18 / 1000n })],
     };

@@ -6,11 +6,14 @@ import { useConfig } from "wagmi";
 import { getPublicClient } from "wagmi/actions";
 import type { ChainKey } from "../data/types";
 import { CHAIN_CONFIG } from "./config";
+import { fetchOracleHistory } from "./oracle";
 import { noUSDAbi, noUSDPositionManagerAbi } from "./generated";
 
-// Fallback history read straight from the chain until the Envelop oracle serves noUSD events (grabber task
-// 061, apiservice task 020). One eth_getLogs per 10k-block chunk over the manager and token addresses — the
-// providers refuse wider ranges — decoded here and kept incrementally: each refetch scans only new blocks.
+// noUSD history. Recent blocks come straight from the chain: one eth_getLogs per 10k-block chunk over the
+// manager and token addresses (the providers refuse wider ranges), decoded here and kept incrementally — each
+// refetch scans only new blocks. When the deployment is older than that window (Arbitrum after a few days),
+// the blocks before it come from the Envelop oracle (`oracle.ts`: grabber task 061, apiservice task 020); if
+// the oracle doesn't index the chain yet, the window alone is shown and marked truncated.
 
 const CHUNK = 10_000n;
 const CONCURRENCY = 4;
@@ -35,6 +38,7 @@ export interface History {
   to: bigint; // last block scanned
   truncated: boolean; // the deployment is older than the scan window
   headTime: number; // unix seconds of block `to`
+  source: "logs" | "oracle"; // where the blocks before the log window came from
   events: HistEvent[]; // ascending
   times: Record<string, number>; // block → unix seconds, for blocks we show or measure
 }
@@ -85,14 +89,31 @@ export function useHistory(key: ChainKey, account: Address | undefined, enabled:
     queryFn: async (): Promise<History> => {
       const client = getPublicClient(config, { chainId: cfg.chainId as 1 });
       if (!client || !d) throw new Error("no client");
-      // Logs are shared by every account; only block times depend on it. Reuse whatever any key scanned.
-      const prev = qc.getQueriesData<History>({ queryKey: qk }).map(([, v]) => v).find(Boolean);
+      // Incremental: the previous result of this exact key (chain, account) is extended by new blocks only.
+      const prev = qc.getQueryData<History>([...qk, account?.toLowerCase()]);
       const latest = await client.getBlock({ blockTag: "latest" });
       const head = latest.number;
       const deploy = BigInt(d.fromBlock);
       const floor = head - CHUNK * BigInt(MAX_CHUNKS[key] ?? DEFAULT_MAX_CHUNKS);
-      const from = prev ? prev.from : deploy > floor ? deploy : floor;
-      const start = prev ? prev.to + 1n : from;
+      let from = prev ? prev.from : deploy > floor ? deploy : floor;
+      let start = prev ? prev.to + 1n : from;
+      let base: HistEvent[] = prev?.events ?? [];
+      let source: History["source"] = prev?.source ?? "logs";
+      const times: Record<string, number> = { ...(prev?.times ?? {}) };
+      // Older than the log window: the oracle fills [deploy, indexedTo], logs the rest.
+      if (!prev && deploy < floor) {
+        try {
+          const o = await fetchOracleHistory(cfg.chainId, account);
+          from = deploy;
+          start = o.indexedTo + 1n > floor ? o.indexedTo + 1n : floor;
+          if (start > o.indexedTo + 1n) from = floor; // the oracle lags behind the window: keep it honest
+          base = o.events;
+          Object.assign(times, o.times);
+          source = "oracle";
+        } catch {
+          // not indexed or down: the window alone
+        }
+      }
       const ranges: [bigint, bigint][] = [];
       for (let b = start; b <= head; b += CHUNK) ranges.push([b, b + CHUNK - 1n > head ? head : b + CHUNK - 1n]);
       const fresh: HistEvent[] = [];
@@ -106,8 +127,9 @@ export function useHistory(key: ChainKey, account: Address | undefined, enabled:
         to: head,
         truncated: from > deploy,
         headTime: Number(latest.timestamp),
-        events: [...(prev?.events ?? []), ...fresh],
-        times: { ...(prev?.times ?? {}) },
+        source,
+        events: [...base, ...fresh],
+        times,
       };
       await pool(blocksToTime(h, account), async (b) => {
         const blk = await client.getBlock({ blockNumber: b });
