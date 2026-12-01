@@ -11,8 +11,9 @@ import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 
 /// @title PositionMath
-/// @notice Pure liquidity math of the manager (spec §9.1, §9.6): amounts of a range position, liquidity
-/// for amounts, the counterpart a deposit needs, and the swap size of a mint. External library: linked at
+/// @notice Liquidity math of the manager (spec §9.1, §9.6): amounts of a range position, liquidity for
+/// amounts, the counterpart a deposit needs, the swap size of a mint, and a position's uncollected fees
+/// (a view on the PoolManager). External library: linked at
 /// deploy, keeps the manager under EIP-170.
 library PositionMath {
     using StateLibrary for IPoolManager;
@@ -71,7 +72,7 @@ library PositionMath {
         if (s > amount) s = amount;
     }
 
-    /// @notice sqrt price at a tick (for the swap's depeg limit).
+    /// @notice sqrt price at a tick.
     function sqrtPriceAtTick(int24 tick) public pure returns (uint160) {
         return TickMath.getSqrtPriceAtTick(tick);
     }

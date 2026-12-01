@@ -58,7 +58,7 @@ contract NoUSDRegistry is Ownable2Step {
     }
 
     /// @notice The parameters packed in the first storage slot of Params: what the manager reads on every
-    /// sync, burn and mint, at the cost of one SLOAD.
+    /// sync and burn (mint reads the full Params), at the cost of one SLOAD.
     struct CoreParams {
         uint32 burnDelay;
         uint16 mintFeeBps;

@@ -14,8 +14,8 @@ import {IERC3009} from "./interfaces/IERC3009.sol";
 
 /// @title NoUSD
 /// @notice ERC-20 stablecoin backed by the liquidity held by NoUSDPositionManager. Pool fees are
-/// distributed through an in-token accumulator (variant L, docs/spec.md §5): only `sync` on the manager
-/// moves the counter; every balance change settles both sides first. Only the manager can mint, burn,
+/// distributed through an in-token accumulator (variant L, docs/spec.md §5): only the manager's
+/// distribution (on `sync`, and on mint for carry and the mint fee) moves the counter; every balance change settles both sides first. Only the manager can mint, burn,
 /// distribute and consume accrued.
 /// Gasless approvals and transfers: EIP-2612 `permit` and EIP-3009 transfer/receive with authorization
 /// (USDC semantics, random bytes32 nonces), both accepting ERC-1271 signatures of smart accounts;
@@ -31,10 +31,11 @@ contract NoUSD is IERC20, IERC20Metadata, IERC20Errors, IERC20Permit, IERC3009, 
         uint8 flags;
     }
 
-    /// @notice Scale of `accPerShare`: value (18 decimals) per 1e18 noUSD, times ACC_SCALE.
+    /// @notice Scale of `accPerShare`: value-wei per noUSD-wei times ACC_SCALE, i.e. value-wei per 1 noUSD.
     uint256 public constant ACC_SCALE = 1e18;
     /// @notice Below this eligible supply a distribution goes to the treasury instead of the accumulator:
-    /// spreading value over a few wei of supply would push `accPerShare` past uint120 and brick `sync`.
+    /// spreading value over a few wei of supply would drive `accPerShare` toward the uint120 checkpoint
+    /// limit (audit 2026-11-26 H-01).
     uint256 public constant MIN_ELIGIBLE = 1e18;
 
     uint8 internal constant EXCLUDED = 1; // does not accrue, balance counted in excludedSupply
@@ -68,7 +69,7 @@ contract NoUSD is IERC20, IERC20Metadata, IERC20Errors, IERC20Permit, IERC3009, 
     uint256 public totalSupply;
     /// @notice Sum of balances of excluded accounts.
     uint256 public excludedSupply;
-    /// @notice Value distributed per 1e18 eligible noUSD since launch, times ACC_SCALE. Only grows.
+    /// @notice Value (wei) distributed per 1 eligible noUSD since launch. Only grows.
     uint256 public accPerShare;
     /// @notice Value distributed to holders and not yet paid out (settled or not).
     uint256 public totalUnclaimed;
@@ -292,8 +293,10 @@ contract NoUSD is IERC20, IERC20Metadata, IERC20Errors, IERC20Permit, IERC3009, 
         _transfer(from, manager, amount);
     }
 
-    /// @notice Moves the accumulator by `value` spread over eligible supply.
-    /// @return remainder The part of `value` not distributed because of rounding; the manager carries it.
+    /// @notice Moves the accumulator by `value` spread over eligible supply. If eligible supply is below
+    /// MIN_ELIGIBLE or the accumulator would pass uint120, credits all of `value` to `treasuryAccrued`
+    /// instead. Never reverts.
+    /// @return remainder The rounding dust not distributed (0 on the treasury branch); the manager carries it.
     function distribute(uint256 value) external onlyManager returns (uint256 remainder) {
         if (value == 0) return 0;
         uint256 eligible = totalSupply - excludedSupply;
@@ -331,7 +334,7 @@ contract NoUSD is IERC20, IERC20Metadata, IERC20Errors, IERC20Permit, IERC3009, 
         totalUnclaimed -= paid;
     }
 
-    /// @notice Adds the protocol-fee share of a sync to the treasury accrual.
+    /// @notice Adds the protocol-fee share of a distribution (sync or mint) to the treasury accrual.
     function accrueTreasury(uint256 value) external onlyManager {
         treasuryAccrued += value;
     }

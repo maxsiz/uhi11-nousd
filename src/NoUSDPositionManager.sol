@@ -79,7 +79,8 @@ contract NoUSDPositionManager is INoUSDPositionManager, IUnlockCallback, Reentra
     /// @notice Idle balances counted in the body (collected fees, retired liquidity, leftovers), held as the
     /// manager's ERC-6909 claims on the PoolManager; with the currency list and decimals. Read with `idle`.
     Book internal _book;
-    /// @notice Undistributed value at par: rounding remainders and mint fees, distributed by the next sync.
+    /// @notice Undistributed value at par: rounding remainders and fees booked by an add (the old
+    /// liquidity's growth); paid out by the next distribution (mint or sync).
     uint256 public carry;
     /// @notice noUSD held for pending delayed-burn requests.
     uint256 public escrowed;
@@ -263,7 +264,8 @@ contract NoUSDPositionManager is INoUSDPositionManager, IUnlockCallback, Reentra
         id = BurnQueue.push(_burnQueue, msg.sender, to, x, minOut, delay);
     }
 
-    /// @notice Executes up to `n` matured requests FIFO from the queue head. A request that fails
+    /// @notice Visits up to `n` not-done requests FIFO from the queue head and executes the matured ones
+    /// (not-yet-matured ones count toward `n`). A request that fails
     /// (Slippage, PayoutFailed) is skipped and stays pending. Anyone may call.
     function executeBurns(uint256 n) external nonReentrant returns (uint256 executed) {
         _syncNow();
@@ -433,7 +435,7 @@ contract NoUSDPositionManager is INoUSDPositionManager, IUnlockCallback, Reentra
     }
 
     // ───────────────────────────── internals: registry reads ─────────────────────────────
-    // One call site each: every external call that returns a struct carries its own decoder.
+    // Wrappers so params(), pool() and parTick() each have one external call site (one decoder each).
 
     function _params() internal view returns (NoUSDRegistry.Params memory) {
         return registry.params();
@@ -480,7 +482,8 @@ contract NoUSDPositionManager is INoUSDPositionManager, IUnlockCallback, Reentra
     /// @dev Value at par of the fees `liquidity` earned since the counters were last moved; moves them.
     function _accountFees(PoolId id, Position storage pos, uint128 liquidity) internal returns (uint256 value) {
         (uint256 fgi0, uint256 fgi1) = poolManager.getFeeGrowthInside(id, pos.tickLower, pos.tickUpper);
-        // Fee growth wraps like in v4; the difference is the growth since the last sync. Unchanged counters
+        // Fee growth wraps like in v4; the difference is the growth since the counters last moved (sync or
+        // an add). Unchanged counters
         // are not rewritten.
         uint256 acc0 = pos.fg0Accounted;
         if (fgi0 != acc0) {

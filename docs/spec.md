@@ -200,7 +200,7 @@ mapping(address => mapping(address => uint256)) public allowance;
 
 uint256 public totalSupply;
 uint256 public excludedSupply;   // Σ balance of excluded accounts
-uint256 public accPerShare;      // value per 1e18 noUSD, scaled by ACC_SCALE = 1e18 (see 5.2)
+uint256 public accPerShare;      // value-wei per 1 noUSD (= per noUSD-wei × ACC_SCALE 1e18, see 5.2)
 uint256 public totalUnclaimed;   // Σ accrued + not-yet-checkpointed earnings, value at par
 uint256 public treasuryAccrued;  // protocol-fee accrual, value at par
 address public immutable manager;
@@ -214,7 +214,7 @@ address public immutable manager;
 ### 5.2 Accumulator
 
 - `accPerShare` grows only in `distribute(uint256 value) returns (uint256 remainder)` (onlyManager,
-  called by `sync`):
+  called by `sync` and by `mint`, which distributes carry and the mint fee first):
   - `eligible = totalSupply − excludedSupply`;
   - if `eligible < MIN_ELIGIBLE` (1e18, one noUSD): `treasuryAccrued += value`, `remainder = 0`. A few wei
     of eligible supply would otherwise turn a dollar of fees into a delta past uint120 (audit 2026-11-26
