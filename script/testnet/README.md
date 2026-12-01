@@ -20,7 +20,7 @@ RPC and the explorer key come from `.env` (`WEB3_QUICKNODE_UNI_SEP`, `ETHERSCAN_
 costs ≈ 28M gas (≈ 0.00003 ETH at testnet prices).
 
 ```bash
-# 0. dry run: no --broadcast, prints the gas estimate (it also writes deployments/1301.json; discard it)
+# 0. dry run: no --broadcast, prints the gas estimate (deployments/1301.json is left unchanged)
 forge script script/testnet/DeployTestnet.s.sol --rpc-url unichain-sepolia --account <name>
 
 # 1. deploy. NOUSD_OWNER (registry owner and treasury) defaults to the sender; if set to another

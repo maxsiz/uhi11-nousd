@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Script} from "forge-std/Script.sol";
+import {Script, console} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
@@ -50,7 +51,7 @@ contract Deploy is Script {
 
     /// @notice NOUSD_OWNER (registry owner and treasury) defaults to the sender, who can hand over to a Safe
     /// later (`transferOwnership` + `acceptOwnership`; the treasury moves with the timelocked `setTreasury`).
-    /// Writes every address to deployments/<chainId>.json.
+    /// Writes every address to deployments/<chainId>.json, on a broadcast only.
     function run() external virtual returns (Deployment memory d) {
         address owner = vm.envOr("NOUSD_OWNER", msg.sender);
         Config memory cfg = loadConfig(block.chainid, owner);
@@ -70,7 +71,17 @@ contract Deploy is Script {
         }
     }
 
+    /// @dev True on `--broadcast` and `--resume`. A dry run simulates from forge's default sender, so its
+    /// addresses are not the deployment's and must never overwrite deployments/<chainId>.json.
+    function _broadcasting() internal view returns (bool) {
+        return vm.isContext(VmSafe.ForgeContext.ScriptBroadcast) || vm.isContext(VmSafe.ForgeContext.ScriptResume);
+    }
+
     function _writeDeployment(Deployment memory d, Config memory cfg, address owner) internal {
+        if (!_broadcasting()) {
+            console.log("Dry run: deployments/%s.json left unchanged", block.chainid);
+            return;
+        }
         string memory o = "deployment";
         vm.serializeUint(o, "chainId", block.chainid);
         vm.serializeUint(o, "fromBlock", _chainBlockNumber());

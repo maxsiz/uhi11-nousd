@@ -9,6 +9,7 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
+import {console} from "forge-std/Script.sol";
 import {Deploy} from "../Deploy.s.sol";
 import {TestStable} from "./TestStable.sol";
 
@@ -130,6 +131,10 @@ contract DeployTestnet is Deploy {
     }
 
     function _write(Deployment memory d, TestEnv memory env, address owner) internal {
+        if (!_broadcasting()) {
+            console.log("Dry run: deployments/1301.json left unchanged");
+            return;
+        }
         string memory o = "deployment";
         vm.serializeUint(o, "chainId", block.chainid);
         vm.serializeUint(o, "fromBlock", block.number);

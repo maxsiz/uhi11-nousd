@@ -6,3 +6,4 @@ broadcast/*/31337/
 .env
 .env.*
 broadcast/**/dry-run/
+broadcast/**/*.recovery.lock

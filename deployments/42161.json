@@ -1,13 +1,13 @@
 {
   "chainId": 42161,
-  "fromBlock": 529175624,
-  "manager": "0xd21060559c9beb54fC07aFd6151aDf6cFCDDCAeB",
+  "fromBlock": 529169750,
+  "manager": "0x248C2635812d1d28543355007daE00f7c5394629",
   "oracle": "0x4F59E6454462C9d3851D4B4126DC200FE6209e2D",
-  "owner": "0x1804c8AB1F12E6bbf3894d4083f33e07309d1f38",
+  "owner": "0x13B9cBcB46aD79878af8c9faa835Bee19B977D3D",
   "poolIds": [
     "0xab05003a63d2f34ac7eec4670bca3319f0e3d2f62af5c2b9cbd69d03fd804fd2"
   ],
   "poolManager": "0x360E68faCcca8cA495c1B759Fd9EEe466db9FB32",
-  "registry": "0xBb2180ebd78ce97360503434eD37fcf4a1Df61c3",
-  "token": "0x4C52a6277b1B84121b3072C0c92b6Be0b7CC10F1"
+  "registry": "0xf55D81278f6897B7Fb2Ba366F4e590D3Ede2f2a9",
+  "token": "0x1bDac8eDAe76f64846E850D644C768eC1489CD40"
 }
