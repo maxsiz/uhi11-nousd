@@ -40,9 +40,10 @@ npm run sync-contracts       # ABIs + deployments/*.json → src/lib/chain/gener
 | redeem / claim minimum | (x + accrued) / D of the backing, minus slippage |
 | governance | `Registry.params`, `owner`; the timelock queue links to the registry on the explorer |
 
-Not wired yet: APR and last sync (need event history, shown as "—"), activity before this session
-(on the explorer), ENS recipients (live mode takes a 0x address), pending redeems from earlier sessions
-(only matters once `burnDelay` > 0). Testnet stables have a "Get 1,000 test …" faucet button on Mint.
+History (activity, open redeem requests, last sync, 7 / 30 day APR) is read from the manager and token
+logs in 10k-block chunks (`chain/useHistory.ts`, `historyViews.ts`); Arbitrum keeps a recent window. It moves
+to the Envelop oracle API once grabber task 061 and apiservice task 020 are live. Not wired yet: ENS
+recipients (live mode takes a 0x address). Testnet stables have a "Get 1,000 test …" faucet button on Mint.
 
 `NEXT_PUBLIC_E2E_ACCOUNT=0x…` (dev only) connects the mock connector as that address in live mode, to
 check the screens against a funded account; it cannot sign.
