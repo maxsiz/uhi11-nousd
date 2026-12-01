@@ -4,7 +4,7 @@
 noUSD, and the pool fees go to the people holding it. Redeem any time for your slice of every position, in
 kind, to any address.
 
-- Live app (demo mode until the contracts are deployed): **https://nousd.envelop.is**
+- Live app (demo mode until the contracts are deployed; v1 is experimental, see [Deployments](#deployments)): **https://nousd.envelop.is**
 - Demo video: _link added on submission_
 - Uniswap Hook Incubator, cohort UHI11
 
@@ -113,10 +113,23 @@ forge fmt --check && forge build --sizes && forge test -vvv
 
 ## Deployments
 
-Not deployed yet. The launch configuration for Ethereum (pools, tokens and the oracle address) is in
-[`script/config/1.json`](script/config/1.json) and [`docs/spec.md` §12](docs/spec.md). The deploy script
-is [`script/Deploy.s.sol`](script/Deploy.s.sol). Until contracts are live, the web app runs in demo mode
-with simulated data.
+**v1 is experimental.** The contracts are immutable and ship with known open findings from the
+[audits](docs/audits/) (none mints unbacked noUSD; see the owner decision in the
+[2026-11-26 report](docs/audits/2026-11-26-economic-audit.md)). Exposure is bounded by `supplyCap`. Fixes
+ship as a new version; holders migrate by redeeming v1 and minting the new one.
+
+| Chain | Launch set | Supply cap | Config |
+|---|---|---|---|
+| Ethereum (1) | USDe/USDC, DAI/USDT | 100k | [`script/config/1.json`](script/config/1.json) |
+| Arbitrum (42161) | USDC/USDT0 | 50k | [`script/config/42161.json`](script/config/42161.json) |
+| Unichain Sepolia (1301) | three test stables with a faucet (demo) | 1M | [`script/testnet/`](script/testnet/README.md) |
+
+Deploy with [`script/Deploy.s.sol`](script/Deploy.s.sol) (`NOUSD_OWNER` defaults to the sender, who hands
+the registry over to a Safe later). Each run writes its addresses to `deployments/<chainId>.json`:
+
+```bash
+forge script script/Deploy.s.sol --rpc-url <mainnet|arbitrum> --account <name> --broadcast --verify --slow
+```
 
 ## Credits
 
