@@ -13,13 +13,22 @@ export function Footer() {
     <footer className="border-t border-line">
       <div className="mx-auto flex max-w-content flex-col justify-between gap-3 px-4 py-[22px] text-[13px] text-tx2 sm:flex-row sm:items-center md:px-7">
         <span className="flex items-center gap-[14px]">
-          <span className="font-display font-bold text-tx">noUSD</span>— powered by Envelop
+          <span className="font-display font-bold text-tx">noUSD</span>— powered
+          by Envelop
         </span>
         <span className="num flex flex-wrap gap-[18px] text-[12px]">
           <span>
-            noUSD {app.chain.name} {app.advanced ? app.chain.token : shortAddr(app.chain.token)}
+            noUSD {app.chain.name}{" "}
+            {app.advanced ? app.chain.token : shortAddr(app.chain.token)}
           </span>
-          <a href="https://github.com/maxsiz/uhi11-nousd" target="_blank" rel="noreferrer">
+          <a href={AUDITS_URL} target="_blank" rel="noreferrer">
+            Audits
+          </a>
+          <a
+            href="https://github.com/maxsiz/uhi11-nousd"
+            target="_blank"
+            rel="noreferrer"
+          >
             GitHub
           </a>
         </span>
@@ -48,13 +57,46 @@ export function Toast() {
  * The prototype's "Prototype states" dock: forces wallet types, mint outcomes, the redeem delay and a
  * refused payout. Demo mode only; it disappears once the app runs against deployed contracts.
  */
-/** Says plainly that the numbers are illustrative until the contracts are live. */
+const AUDITS_URL =
+  "https://github.com/maxsiz/uhi11-nousd/tree/main/docs/audits";
+
+/**
+ * Says plainly that the numbers are illustrative until the contracts are live, and once they are, that v1 is
+ * experimental with open audit findings and a supply cap.
+ */
 export function DemoBanner() {
-  if (!IS_DEMO) return null;
   return (
-    <div role="note" className="border-b border-warn-line bg-warn-soft px-4 py-2 text-center text-[12.5px] leading-snug">
-      <b className="text-warn">Demo</b>
-      <span className="text-tx2"> · contracts coming soon. Numbers and transactions here are simulated.</span>
+    <div
+      role="note"
+      className="border-b border-warn-line bg-warn-soft px-4 py-2 text-center text-[12.5px] leading-snug"
+    >
+      {IS_DEMO ? (
+        <>
+          <b className="text-warn">Demo</b>
+          <span className="text-tx2">
+            {" "}
+            · contracts coming soon. Numbers and transactions here are
+            simulated.
+          </span>
+        </>
+      ) : (
+        <>
+          <b className="text-warn">Experimental v1</b>
+          <span className="text-tx2">
+            {" "}
+            · immutable contracts with known open audit findings and a supply
+            cap. Fixes ship as a new version you migrate to by redeeming.{" "}
+          </span>
+          <a
+            href={AUDITS_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-warn underline"
+          >
+            Audit reports
+          </a>
+        </>
+      )}
     </div>
   );
 }
@@ -76,7 +118,8 @@ export function DemoDock() {
       {label}
     </button>
   );
-  const wallet = (w: DemoWallet, label: string) => opt(label, app.demoWallet === w, () => app.setDemoWallet(w));
+  const wallet = (w: DemoWallet, label: string) =>
+    opt(label, app.demoWallet === w, () => app.setDemoWallet(w));
   // Like the prototype, a forced outcome also opens the screen that shows it.
   const mint = (m: DemoMint, label: string) =>
     opt(label, app.demoMint === m, () => {
@@ -85,18 +128,50 @@ export function DemoDock() {
     });
 
   const groups: [string, React.ReactNode[]][] = [
-    ["Wallet", [wallet("none", "Disconnected"), wallet("eoa", "Wallet"), wallet("contract", "Contract"), wallet("wrong", "Wrong network")]],
-    ["Mint outcome", [mint("normal", "Normal"), mint("offpeg", "USDT off par"), mint("paused", "Paused"), mint("slippage", "Slippage"), mint("expired", "Expired")]],
-    ["Redeem delay", [opt("0 (launch)", !app.redeemDelay, () => app.setRedeemDelay(false)), opt("24 h", app.redeemDelay, () => {
-      app.setRedeemDelay(true);
-      router.push("/app/redeem");
-    })]],
-    ["USDT refuses my wallet", [opt("Off", !app.usdtRefuses, () => app.setUsdtRefuses(false)), opt("On", app.usdtRefuses, () => {
-      app.setUsdtRefuses(true);
-      app.setDest("wallet");
-      router.push("/app/redeem");
-    })]],
-    ["Network data", [opt("Show loading", app.loading, () => app.flashLoading(1800))]],
+    [
+      "Wallet",
+      [
+        wallet("none", "Disconnected"),
+        wallet("eoa", "Wallet"),
+        wallet("contract", "Contract"),
+        wallet("wrong", "Wrong network"),
+      ],
+    ],
+    [
+      "Mint outcome",
+      [
+        mint("normal", "Normal"),
+        mint("offpeg", "USDT off par"),
+        mint("paused", "Paused"),
+        mint("slippage", "Slippage"),
+        mint("expired", "Expired"),
+      ],
+    ],
+    [
+      "Redeem delay",
+      [
+        opt("0 (launch)", !app.redeemDelay, () => app.setRedeemDelay(false)),
+        opt("24 h", app.redeemDelay, () => {
+          app.setRedeemDelay(true);
+          router.push("/app/redeem");
+        }),
+      ],
+    ],
+    [
+      "USDT refuses my wallet",
+      [
+        opt("Off", !app.usdtRefuses, () => app.setUsdtRefuses(false)),
+        opt("On", app.usdtRefuses, () => {
+          app.setUsdtRefuses(true);
+          app.setDest("wallet");
+          router.push("/app/redeem");
+        }),
+      ],
+    ],
+    [
+      "Network data",
+      [opt("Show loading", app.loading, () => app.flashLoading(1800))],
+    ],
   ];
 
   return (
@@ -116,7 +191,9 @@ export function DemoDock() {
         <div className="flex flex-col gap-[11px] px-[14px] pb-[14px]">
           {groups.map(([label, opts]) => (
             <div key={label} className="flex flex-col gap-[5px]">
-              <span className="text-[11px] font-semibold text-tx2">{label}</span>
+              <span className="text-[11px] font-semibold text-tx2">
+                {label}
+              </span>
               <div className="flex flex-wrap gap-1">{opts}</div>
             </div>
           ))}
