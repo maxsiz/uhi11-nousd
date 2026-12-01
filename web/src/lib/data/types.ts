@@ -1,10 +1,10 @@
-// The read model every screen renders from. Today it is filled from `mock.ts` (contracts are not
-// deployed yet); later from wagmi reads of NoUSD, NoUSDPositionManager and NoUSDRegistry — the
-// handoff README's "Data sources" table says which call feeds which field.
+// The read model every screen renders from: `mock.ts` in demo mode, `chain/useOnchain.ts` (reads of NoUSD,
+// NoUSDPositionManager, NoUSDRegistry, StateView and the price guard) against deployed contracts.
+// Numbers the chain can't give yet (APR, last sync) are NaN and render as "—".
 
 export type Sym = "USDC" | "USDT" | "DAI" | "USDe" | "USDS" | "RLUSD";
 
-export type ChainKey = "eth" | "uni" | "arb" | "base";
+export type ChainKey = "eth" | "uni" | "arb" | "base" | "usep";
 
 export type PoolStatus = "Active" | "Withdraw only";
 
@@ -35,8 +35,8 @@ export interface ChainView {
   name: string;
   live: boolean;
   glyph: string; // CSS background
-  sync?: "daily" | "hourly";
-  periodMs?: number; // keeper sync cadence
+  sync?: string; // when fees are synced, display: "daily", "hourly", "on every mint, redeem and claim"
+  periodMs?: number; // keeper sync cadence; NaN when there is no keeper
   lastSyncAgoMs?: number; // at page load
   supply?: number;
   backing?: number;
@@ -69,6 +69,7 @@ export interface ActivityItem {
   amt: string; // signed display
   time: string;
   tx: string;
+  url?: string; // explorer link (live mode)
 }
 
 export interface PendingRedeem {

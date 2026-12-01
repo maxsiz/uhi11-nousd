@@ -162,6 +162,7 @@ export const CHAINS: Record<ChainKey, ChainView> = {
   },
   arb: { key: "arb", chainId: 42161, name: "Arbitrum", live: false, glyph: "linear-gradient(135deg,#28A0F0,#1B4ADD)" },
   base: { key: "base", chainId: 8453, name: "Base", live: false, glyph: "linear-gradient(135deg,#3C7BFF,#0052FF)" },
+  usep: { key: "usep", chainId: 1301, name: "Unichain Sepolia", live: false, glyph: "linear-gradient(135deg,#FFB3EC,#B86BFF)" },
 };
 
 export const CHAIN_ORDER: ChainKey[] = ["eth", "uni", "arb", "base"];

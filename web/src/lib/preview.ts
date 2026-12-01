@@ -81,7 +81,7 @@ export function basketByToken(c: LiveChain) {
   return (Object.entries(tot) as [Sym, number][]).map(([sym, value]) => ({
     sym,
     value,
-    pct: (value / c.backing) * 100,
+    pct: c.backing ? (value / c.backing) * 100 : 0,
     perNoUSD: per[sym] ?? 0,
   }));
 }

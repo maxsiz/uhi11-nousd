@@ -35,3 +35,18 @@ export function isRecipient(a: string): boolean {
   const v = (a || "").trim();
   return /^0x[0-9a-fA-F]{40}$/.test(v) || /^[a-z0-9-]+\.eth$/i.test(v);
 }
+
+/** Divides, or gives NaN when the divisor is 0 (a fresh deployment has no supply yet). */
+export function ratio(a: number, b: number): number {
+  return b ? a / b : NaN;
+}
+
+/** "4 m 07 s ago" since `ms`, or "—" when unknown (NaN). */
+export function agoOrDash(ms: number): string {
+  return Number.isFinite(ms) ? `${duration(ms)} ago` : "—";
+}
+
+/** "6.2 %", or "—" for a number the chain can't give yet (NaN). */
+export function pctOrDash(n: number, digits = 1): string {
+  return Number.isFinite(n) ? `${n.toFixed(digits)} %` : "—";
+}
