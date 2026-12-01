@@ -1,13 +1,13 @@
 "use client";
 
-import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, erc20Abi, parseUnits, type Abi, type Address, type Hash } from "viem";
+import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, parseUnits, type Abi, type Address, type Hash } from "viem";
 import { useAccount, useConfig } from "wagmi";
 import { simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import type { Sym } from "../data/types";
 import { shortAddr } from "../format";
 import { useApp } from "../state";
 import { CHAIN_CONFIG, explorerTx } from "./config";
-import { faucetAbi } from "./extraAbi";
+import { approveAbi, faucetAbi } from "./extraAbi";
 import { noUSDAbi, noUSDPositionManagerAbi } from "./generated";
 
 // Every transaction the app sends: simulate first (so a revert shows as a readable error before the wallet
@@ -117,7 +117,7 @@ export function useChainTx() {
      * allowance is reset to zero first (one more wallet confirmation). */
     async approve(sym: Sym, amount: bigint) {
       const t = tokenOf(sym);
-      const call = { address: t.address, abi: erc20Abi as Abi, functionName: "approve" };
+      const call = { address: t.address, abi: approveAbi as Abi, functionName: "approve" };
       if (sym === "USDT" && t.allowance > 0n) await send({ ...call, args: [d?.manager, 0n] });
       return send({ ...call, args: [d?.manager, amount] });
     },

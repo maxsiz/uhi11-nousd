@@ -57,3 +57,18 @@ export const faucetAbi = [
     outputs: [],
   },
 ] as const;
+
+/** ERC-20 approve without a return value. USDT on Ethereum returns nothing, and decoding the standard
+ * `returns (bool)` from it fails ("returned no data"); ignoring the output works for every token. */
+export const approveAbi = [
+  {
+    type: "function",
+    name: "approve",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "spender", type: "address" },
+      { name: "amount", type: "uint256" },
+    ],
+    outputs: [],
+  },
+] as const;
