@@ -28,6 +28,16 @@ export const stateViewAbi = [
   },
   {
     type: "function",
+    name: "getFeeGrowthGlobals",
+    stateMutability: "view",
+    inputs: [{ name: "poolId", type: "bytes32" }],
+    outputs: [
+      { name: "feeGrowthGlobal0", type: "uint256" },
+      { name: "feeGrowthGlobal1", type: "uint256" },
+    ],
+  },
+  {
+    type: "function",
     name: "getLiquidity",
     stateMutability: "view",
     inputs: [{ name: "poolId", type: "bytes32" }],

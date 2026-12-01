@@ -1,11 +1,12 @@
 "use client";
 
 import { erc20Abi, type Abi, type Address, type Hex } from "viem";
-import { useReadContracts } from "wagmi";
+import { useBlock, useReadContracts } from "wagmi";
 import type { ChainKey, LiveChain, PoolView, Sym } from "../data/types";
 import { CHAIN_CONFIG, type ChainConfig } from "./config";
 import { noUSDAbi, noUSDPositionManagerAbi, noUSDRegistryAbi } from "./generated";
 import { stateViewAbi, priceOracleAbi } from "./extraAbi";
+import type { SelectionPool } from "./selection";
 import { amountsForLiquidity } from "./v4math";
 
 // Reads one chain's noUSD deployment and the connected account into the read model the screens render
@@ -29,6 +30,7 @@ export interface RegistryParams {
   protocolFeeBps: number;
   depegBps: number;
   maxPoolShareBps: number;
+  selectionWindow: number;
   mintPaused: boolean;
   supplyCap: bigint;
   oracle: Address;
@@ -58,6 +60,8 @@ export interface Onchain {
   backing18: bigint;
   tokens: TokenInfo[];
   account: { balance: bigint; accrued: bigint; excluded: boolean };
+  /** Inputs of the manager's pool choice on mint (`chain/selection.ts`), and the chain's latest block time. */
+  selection: { pools: SelectionPool[]; now: bigint };
   refetch: () => void;
 }
 
@@ -153,16 +157,28 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
       { ...man, functionName: "positionLiquidity", args: [id] },
       { ...sv, functionName: "getSlot0", args: [id] },
       { ...sv, functionName: "getLiquidity", args: [id] },
+      { ...man, functionName: "positions", args: [id] },
+      { ...man, functionName: "obs", args: [id] },
+      { ...sv, functionName: "getFeeGrowthGlobals", args: [id] },
     ]),
     query: { ...query, enabled: on && ids.length > 0 },
   });
   const r2 = s2.data ?? [];
+  const N2 = 7;
   const pools = ids.map((id, i) => {
-    const cfgP = ok<{ key: PoolKeyT; tickLower: number; tickUpper: number; maxShareBps: number; status: number }>(r2[4 * i]);
-    const liq = ok<bigint>(r2[4 * i + 1]) ?? 0n;
-    const slot0 = ok<readonly [bigint, number, number, number]>(r2[4 * i + 2]);
-    const poolLiq = ok<bigint>(r2[4 * i + 3]) ?? 0n;
-    return { id, cfg: cfgP, liq, sqrtPrice: slot0?.[0] ?? 0n, tick: slot0?.[1] ?? 0, poolLiq };
+    const at = (k: number) => r2[N2 * i + k];
+    const cfgP = ok<{ key: PoolKeyT; tickLower: number; tickUpper: number; maxShareBps: number; weight: number; status: number }>(at(0));
+    const liq = ok<bigint>(at(1)) ?? 0n;
+    const slot0 = ok<readonly [bigint, number, number, number]>(at(2));
+    const poolLiq = ok<bigint>(at(3)) ?? 0n;
+    const pos = ok<readonly [number, number, ...unknown[]]>(at(4));
+    const ob = ok<readonly [{ t: bigint; fg0: bigint; fg1: bigint }, unknown]>(at(5));
+    const fg = ok<readonly [bigint, bigint]>(at(6));
+    // A created position keeps its own range (applyRange may have moved it off the registry preset).
+    const created = !!pos && pos[0] !== pos[1];
+    const lo = created ? pos[0] : (cfgP?.tickLower ?? 0);
+    const hi = created ? pos[1] : (cfgP?.tickUpper ?? 0);
+    return { id, cfg: cfgP, liq, sqrtPrice: slot0?.[0] ?? 0n, tick: slot0?.[1] ?? 0, poolLiq, lo, hi, older: ob?.[0], fg };
   });
 
   const allCurrencies = [...new Set([...currencies, ...pools.flatMap((p) => (p.cfg ? [p.cfg.key.currency0, p.cfg.key.currency1] : []))].map((a) => a.toLowerCase() as Address))];
@@ -231,7 +247,8 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
   const poolViews: PoolView[] = [];
   pools.forEach((p, i) => {
     if (!p.cfg) return;
-    const { key: pk, tickLower, tickUpper, maxShareBps, status } = p.cfg;
+    const { key: pk, maxShareBps, status } = p.cfg;
+    const [tickLower, tickUpper] = [p.lo, p.hi];
     const c0 = curOf(pk.currency0);
     const c1 = curOf(pk.currency1);
     const [a0, a1] = p.liq > 0n && p.sqrtPrice > 0n ? amountsForLiquidity(p.sqrtPrice, tickLower, tickUpper, p.liq) : [0n, 0n];
@@ -305,6 +322,35 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
     });
   }
 
+  const block = useBlock({ chainId, query: { enabled: on, refetchInterval: REFRESH_MS } });
+  const selectionPools: SelectionPool[] = pools.flatMap((p) => {
+    if (!p.cfg) return [];
+    const c0 = curOf(p.cfg.key.currency0);
+    const c1 = curOf(p.cfg.key.currency1);
+    return [
+      {
+        id: p.id,
+        status: p.cfg.status,
+        currency0: p.cfg.key.currency0,
+        currency1: p.cfg.key.currency1,
+        fee: p.cfg.key.fee,
+        weight: p.cfg.weight,
+        maxShareBps: p.cfg.maxShareBps,
+        lo: p.lo,
+        hi: p.hi,
+        sqrtPrice: p.sqrtPrice,
+        tick: p.tick,
+        lPool: p.poolLiq,
+        lOurs: p.liq,
+        older: p.older ?? { t: 0n, fg0: 0n, fg1: 0n },
+        fg0: p.fg?.[0] ?? 0n,
+        fg1: p.fg?.[1] ?? 0n,
+        scale0: c0 ? scale(c0) : 1n,
+        scale1: c1 ? scale(c1) : 1n,
+      },
+    ];
+  });
+
   const all = [s1, s2, s3, s4];
   return {
     chain,
@@ -320,6 +366,7 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
     backing18,
     tokens,
     account: { balance: accBal, accrued, excluded },
+    selection: { pools: selectionPools, now: block.data?.timestamp ?? 0n },
     refetch: () => all.forEach((s) => void s.refetch()),
   };
 }

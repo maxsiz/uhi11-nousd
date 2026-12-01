@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CheckBadge, Chevron, Cta, Diamond, LiveDot, NoticeCard, PairChips, TokenChip, TxLink } from "@/components/ui";
 import { CHAIN_CONFIG } from "@/lib/chain/config";
+import { selectPool } from "@/lib/chain/selection";
 import { useMintQuote } from "@/lib/chain/useMintQuote";
 import { num18 } from "@/lib/chain/useOnchain";
 import { minOutOf, toTxError, useChainTx } from "@/lib/chain/useTx";
@@ -53,7 +54,26 @@ export default function Mint() {
   const demoP = mintPreview(c, token, amount, slip);
   // Live: the contract's own answer when it can be simulated, else the deposit at par minus the mint fee.
   const liveRecv = num18(quote.out ?? quote.estimate);
-  const p = live ? { ...demoP, receive: liveRecv, refund: 0, minReceived: liveRecv * (1 - slip / 100), supplyAfter: c.supply + liveRecv } : demoP;
+  // Live: the pool the contract will pick for this deposit (PoolSelection ported in chain/selection.ts).
+  const sel = live && tInfo ? selectPool(app.onchain.selection.pools, tInfo.address, amountRaw > 0n ? amountRaw : 10n ** BigInt(tInfo.decimals), app.onchain.selection.now) : undefined;
+  const addView = sel?.addId ? c.pools.find((x) => x.id === sel.addId) : undefined;
+  const swapView = sel?.swapId && sel.swapId !== sel.addId ? c.pools.find((x) => x.id === sel.swapId) : undefined;
+  const addOurs = sel?.addId ? (app.onchain.selection.pools.find((x) => x.id === sel.addId)?.lOurs ?? 0n) > 0n : false;
+  const livePool = addView ?? demoP.pool;
+  const p = live
+    ? {
+        ...demoP,
+        pool: livePool,
+        pair: livePool.pair.find((x) => x !== token) ?? livePool.pair[1],
+        receive: liveRecv,
+        refund: 0,
+        minReceived: liveRecv * (1 - slip / 100),
+        supplyAfter: c.supply + liveRecv,
+      }
+    : demoP;
+  const noPool = live && !!sel && !sel.addId;
+  const win = app.onchain.params?.selectionWindow ?? 0;
+  const selWindow = win ? `${win / 86400}–${(2 * win) / 86400} days` : "window";
   const quoteBlock = live && quote.errorName ? QUOTE_BLOCK[quote.errorName] : undefined;
   const offPar = live && c.pools.some((x) => x.status === "Active" && x.pair.includes(token) && x.guard === "Off par");
   const block =
@@ -143,6 +163,9 @@ export default function Mint() {
     act = wallet.switchToViewed;
   } else if (stage === "pending") {
     cta = "Confirm in wallet…";
+    disabled = true;
+  } else if (noPool) {
+    cta = `No pool takes ${token} right now`;
     disabled = true;
   } else if (block) {
     cta = { closed: `Minting with ${token} is closed`, paused: "Minting paused", offpeg: `${token} is off par`, cap: "Over the supply cap" }[block];
@@ -364,13 +387,26 @@ export default function Mint() {
       <div className="flex flex-col gap-1 rounded-[20px] border border-line bg-s1 p-4 md:p-[22px]">
         <span className="label pb-2 text-[12px] tracking-[.08em]">Preview · updates live</span>
         <div className="row py-3">
-          <span className="text-[13.5px] text-tx2">{live ? "Likely pool" : "Goes to pool"}</span>
-          <span className="flex items-center gap-2">
-            <PairChips pair={p.pool.pair} size={20} />
-            <span className="pl-[6px] font-semibold">{p.pool.pair.join(" / ")}</span>
-            <span className="num rounded-[8px] border border-line2 px-[7px] py-[2px] text-[12px] text-tx2">{p.pool.fee}</span>
-          </span>
+          <span className="text-[13.5px] text-tx2">Goes to pool</span>
+          {noPool ? (
+            <span className="text-[13px] font-semibold text-warn">none — see below</span>
+          ) : (
+            <span className="flex min-w-0 items-center gap-2">
+              <PairChips pair={p.pool.pair} size={20} />
+              <span className="pl-[6px] font-semibold">{p.pool.pair.join(" / ")}</span>
+              <span className="num rounded-[8px] border border-line2 px-[7px] py-[2px] text-[12px] text-tx2">{p.pool.fee}</span>
+            </span>
+          )}
         </div>
+        {live && !noPool && (
+          <div className="row py-[10px]">
+            <span className="text-[13.5px] text-tx2">Position</span>
+            <span className="text-[13px]">
+              {addOurs ? "adds to our position" : "opens our position in this pool"}
+              {swapView && <span className="text-tx2"> · swap in {swapView.pair.join(" / ")} {swapView.fee}</span>}
+            </span>
+          </div>
+        )}
         {live ? (
           <div className="row py-3">
             <span className="text-[13.5px] text-tx2">Pairing</span>
@@ -435,6 +471,29 @@ export default function Mint() {
             </span>
           </div>
         </div>
+        {live && sel && (
+          <div className="mt-3 flex flex-col gap-1 rounded-[12px] border border-line bg-s2 px-[14px] py-3">
+            <span className="label text-[11.5px] tracking-[.08em]">Pool choice · made by the contract at mint</span>
+            {app.onchain.selection.pools.map((sp) => {
+              const view = c.pools.find((x) => x.id === sp.id);
+              const v = sel.verdicts.get(sp.id);
+              if (!view || !v) return null;
+              const chosen = sp.id === sel.addId;
+              const txt = chosen ? "chosen" : v.ok ? "candidate" : v.reason;
+              return (
+                <div key={sp.id} className="flex items-center justify-between gap-2 text-[12.5px]">
+                  <span className={chosen ? "font-semibold text-tx" : "text-tx2"}>
+                    {view.pair.join(" / ")} <span className="num">{view.fee}</span>
+                  </span>
+                  <span className={`num ${chosen ? "text-accent" : v.ok ? "text-tx" : "text-tx2"}`}>{txt}</span>
+                </div>
+              );
+            })}
+            <span className="mt-1 text-[11.5px] leading-[1.45] text-tx2">
+              Among active pools with {token}, in range and under their share cap, the one with the best fee yield over the last {selWindow} per unit of liquidity, discounted by our own share. A deposit goes into one pool; with no fee history yet, the first in the registry wins.
+            </span>
+          </div>
+        )}
         {app.advanced && (
           <div className="num mt-3 grid grid-cols-[auto_1fr] gap-x-[14px] gap-y-[6px] rounded-[12px] bg-s2 px-[14px] py-3 text-[11.5px] text-tx2">
             <span>Pool ID</span>
