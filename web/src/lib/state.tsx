@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "wagmi";
 import { CHAIN_CONFIG, LIVE_CHAIN_ORDER, isDeployed } from "./chain/config";
+import { activityOf, pendingOf, syncStats } from "./chain/historyViews";
+import { useHistory, type History } from "./chain/useHistory";
 import { useOnchain, type Onchain } from "./chain/useOnchain";
 import { CHAIN_ORDER, CHAINS, DEMO_ACTIVITY } from "./data/mock";
 import type { ActivityItem, ChainKey, LiveChain, PendingRedeem } from "./data/types";
@@ -39,6 +41,8 @@ export interface AppState {
   chains: ChainEntry[];
   /** Live mode only: raw reads and refetch for transactions; `ready` is false in demo mode. */
   onchain: Onchain;
+  /** Live mode: chain history read from logs (fallback until the oracle API serves it). */
+  history?: History;
   loading: boolean;
   flashLoading: (ms?: number) => void;
   advanced: boolean;
@@ -91,6 +95,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const account = useAccount();
   const onchain = useOnchain(chainKey, account.address, !IS_DEMO);
   const [liveActivity, setLiveActivity] = useState<Partial<Record<ChainKey, ActivityItem[]>>>({});
+  const hist = useHistory(chainKey, account.address, !IS_DEMO).data;
 
   // Live mode follows the wallet: when it moves to another network where noUSD is deployed, view that one.
   // Only on a wallet change (state adjusted during render), so picking a network in the header still works
@@ -154,13 +159,38 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const ck = chainKey === "uni" ? "uni" : "eth";
 
   const live = !IS_DEMO;
+  // Live chain view with what only history knows (last sync, APR), and the account's activity: history
+  // plus this session's transactions not indexed yet.
+  const liveChain = useMemo(() => {
+    if (!hist) return onchain.chain;
+    const s = syncStats(hist);
+    return { ...onchain.chain, apr7: s.apr7, apr30: s.apr30, lastSyncAgoMs: s.lastSyncAgo * 1000 };
+  }, [hist, onchain.chain]);
+  const histActivity = useMemo(() => {
+    if (!hist) return [];
+    const cfg = CHAIN_CONFIG[chainKey];
+    const tokens = onchain.tokens;
+    return activityOf(hist, {
+      account: account.address,
+      manager: cfg.deployment?.manager ?? "",
+      explorer: cfg.explorer,
+      sym: (t) => cfg.syms[t],
+      decimals: (t) => tokens.find((x) => x.address.toLowerCase() === t)?.decimals ?? 18,
+      poolName: (id) => {
+        const p = onchain.chain.pools.find((x) => x.id.toLowerCase() === id);
+        return p ? p.pair.join(" / ") : undefined;
+      },
+    });
+  }, [hist, chainKey, account.address, onchain.tokens, onchain.chain.pools]);
+  const histPending = useMemo(() => (hist ? pendingOf(hist, account.address) : []), [hist, account.address]);
   const value = useMemo<AppState>(
     () => ({
       chainKey,
-      chain: live ? onchain.chain : (CHAINS[chainKey] as LiveChain),
+      chain: live ? liveChain : (CHAINS[chainKey] as LiveChain),
       setChain,
       chains: CHAIN_LIST,
       onchain,
+      history: hist,
       loading,
       flashLoading,
       advanced,
@@ -197,10 +227,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       addHeld: (d) => (live ? onchain.refetch() : setHeld((h) => ({ ...h, [ck]: h[ck] + d }))),
       addUnclaimed: (d) => (live ? onchain.refetch() : setUnc((u) => ({ ...u, [ck]: Math.max(0, u[ck] + d) }))),
       // Live mode lists this session's own transactions; full history is on the explorer.
-      activity: live ? (liveActivity[chainKey] ?? []) : activity[ck],
+      activity: live
+        ? [...(liveActivity[chainKey] ?? []).filter((x) => !histActivity.some((y) => y.url === x.url)), ...histActivity]
+        : activity[ck],
       addActivity: (a) =>
         live ? setLiveActivity((x) => ({ ...x, [chainKey]: [a, ...(x[chainKey] ?? [])] })) : setActivity((x) => ({ ...x, [ck]: [a, ...x[ck]] })),
-      pending,
+      pending: live ? histPending : pending,
       setPending: setPendingRaw,
       slippage,
       setSlippage,
@@ -211,7 +243,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       custom,
       setCustom,
     }),
-    [live, onchain, liveActivity, chainKey, setChain, loading, flashLoading, advanced, toast, showToast, demoWallet, demoMint, redeemDelay, usdtRefuses, held, unc, ck, optedIn, activity, pending, slippage, deadline, dest, custom],
+    [live, liveChain, hist, histActivity, histPending, onchain, liveActivity, chainKey, setChain, loading, flashLoading, advanced, toast, showToast, demoWallet, demoMint, redeemDelay, usdtRefuses, held, unc, ck, optedIn, activity, pending, slippage, deadline, dest, custom],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -83,7 +83,7 @@ export default function Portfolio() {
       <div className="rounded-[18px] border border-line bg-s1 px-4 pb-3 pt-2 md:px-[22px]">
         <div className="flex items-center justify-between pb-[10px] pt-[14px]">
           <span className="font-display text-[17px] font-semibold">Activity</span>
-          <span className="text-[12.5px] text-tx2">{IS_DEMO ? `${c.name} only` : "this session · full history on the explorer"}</span>
+          <span className="text-[12.5px] text-tx2">{IS_DEMO ? `${c.name} only` : app.history?.truncated ? `${c.name} · recent blocks, older on the explorer` : `${c.name} only`}</span>
         </div>
         {app.activity.length === 0 && (
           <div className="py-[30px] text-center text-[14px] text-tx2">No activity on {c.name} yet. Mint to get started.</div>

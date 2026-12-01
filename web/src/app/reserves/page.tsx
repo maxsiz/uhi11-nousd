@@ -35,7 +35,7 @@ export default function Reserves() {
   const syncLabel = syncing ? "Confirm in wallet…" : !wallet.connected ? "Connect wallet to sync" : wallet.kind === "wrong" ? `Switch to ${c.name} to sync` : "Sync now";
   const sinceSync = c.lastSyncAgoMs + (now - t0);
   const known = Number.isFinite(c.periodMs);
-  const lastSync = known ? agoOrDash(sinceSync % c.periodMs) : "—";
+  const lastSync = known ? agoOrDash(sinceSync % c.periodMs) : agoOrDash(sinceSync);
   const nextSync = known ? `in ${duration(c.periodMs - (sinceSync % c.periodMs))}` : "on next use";
 
   const totals: [string, string, boolean][] = [

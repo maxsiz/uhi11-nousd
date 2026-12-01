@@ -48,7 +48,9 @@ export default function Landing() {
   const t0 = useMountedAt();
   const [faq, setFaq] = useState(0);
 
-  const sinceSync = (c.lastSyncAgoMs + (now - t0)) % c.periodMs; // NaN when unknown (live mode)
+  // Live mode has no keeper period (NaN): show the plain time since the last sync, if known.
+  const sinceRaw = c.lastSyncAgoMs + (now - t0);
+  const sinceSync = Number.isFinite(c.periodMs) ? sinceRaw % c.periodMs : sinceRaw;
   const basket = basketByToken(c);
   const colors: Record<string, string> = { USDC: "#2775CA", USDT: "#26A17B", DAI: "#F5AC37", USDe: "#111111", USDS: "#F4B731", RLUSD: "#0B1F3A" };
   const bar = basket.map((b) => ({ sym: b.sym, pct: b.pct, color: colors[b.sym] }));

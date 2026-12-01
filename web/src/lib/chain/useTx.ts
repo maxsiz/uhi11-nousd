@@ -1,6 +1,7 @@
 "use client";
 
 import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, parseUnits, type Abi, type Address, type Hash } from "viem";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAccount, useConfig } from "wagmi";
 import { simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
 import type { Sym } from "../data/types";
@@ -77,6 +78,7 @@ export const minOutOf = (v: bigint, slippagePct: string) => (v * BigInt(Math.rou
 export function useChainTx() {
   const app = useApp();
   const config = useConfig();
+  const qc = useQueryClient();
   const { address } = useAccount();
   const cfg = CHAIN_CONFIG[app.chainKey];
   const d = cfg.deployment;
@@ -91,6 +93,7 @@ export function useChainTx() {
       const receipt = await waitForTransactionReceipt(config, { hash, chainId });
       if (receipt.status !== "success") throw new TxError("The transaction reverted on-chain.");
       app.onchain.refetch();
+      void qc.invalidateQueries({ queryKey: ["nousd-history"] });
       return { hash, url: explorerTx(app.chainKey, hash), short: shortAddr(hash), result: sim.result as T };
     } catch (e) {
       throw toTxError(e);
