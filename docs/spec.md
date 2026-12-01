@@ -481,7 +481,9 @@ ERC-20 transfer per token; revised on 2026-11-25 from 450k/500k after measuremen
 
 ### 9.3 Delayed burn (`burnDelay > 0`)
 
-- `requestBurn(uint256 x, address to, uint256 minOut) returns (uint256 id)`: reverts `UseBurn` while
+- `requestBurn(uint256 x, address to, uint256 minOut) returns (uint256 id)`: reverts `RequestTooSmall`
+  when `x < MIN_BURN_REQUEST` (1 noUSD, a constant: dust requests were cheap queue spam, audit
+  2026-11-26 L-05); reverts `UseBurn` while
   `burnDelay == 0` (such a request would mature at once and stay an instant exit after the delay is
   raised, audit 2026-11-26 L-04). **Partial:** a request made under any `burnDelay > 0` still never
   expires once matured, so a parked request remains an instant exit (re-audit 2026-11-27 N-03; an

@@ -133,4 +133,20 @@ contract AuditRegressionsTest is ManagerFixture {
         vm.expectRevert(NoUSDPositionManager.UseBurn.selector);
         mgr.requestBurn(out, alice, 0);
     }
+
+    /// @dev L-05: 1-wei requests with an impossible minOut were cheap spam that pinned queueHead.
+    function test_L05_requestBurnMinimumSize() public {
+        uint256 out = _mint(tA, 1_000, alice);
+        _timelocked(abi.encodeCall(NoUSDRegistry.setBurnDelay, (1 days)));
+        uint256 min = mgr.MIN_BURN_REQUEST();
+        vm.startPrank(alice);
+        vm.expectRevert(NoUSDPositionManager.RequestTooSmall.selector);
+        mgr.requestBurn(1, alice, type(uint128).max);
+        vm.expectRevert(NoUSDPositionManager.RequestTooSmall.selector);
+        mgr.requestBurn(min - 1, alice, 0);
+        mgr.requestBurn(min, alice, 0);
+        vm.stopPrank();
+        assertEq(mgr.escrowed(), min);
+        assertLt(min, out);
+    }
 }

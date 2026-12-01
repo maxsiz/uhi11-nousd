@@ -113,6 +113,9 @@ contract NoUSDPositionManager is INoUSDPositionManager, IUnlockCallback, Reentra
     event Retired(PoolId indexed id);
     event StrayBurned(uint256 amount);
 
+    /// @notice Smallest `requestBurn` amount: 1 noUSD (audit 2026-11-26 L-05).
+    uint256 public constant MIN_BURN_REQUEST = 1e18;
+
     error ZeroAddress();
     error Expired();
     error MintPaused();
@@ -124,6 +127,7 @@ contract NoUSDPositionManager is INoUSDPositionManager, IUnlockCallback, Reentra
     error OracleNoOpinion(PoolId id);
     error UseRequestBurn();
     error UseBurn();
+    error RequestTooSmall();
     error NotMatured();
     error AlreadyDone();
     error NotRequestOwner();
@@ -247,7 +251,8 @@ contract NoUSDPositionManager is INoUSDPositionManager, IUnlockCallback, Reentra
     /// @notice Escrows `x` noUSD for a burn executable after `burnDelay`. The escrow stops accruing; what
     /// the holder accrued so far stays claimable. The fraction is computed at execution.
     function requestBurn(uint256 x, address to, uint256 minOut) external nonReentrant returns (uint256 id) {
-        if (x == 0) revert ZeroAmount();
+        // Dust requests would be cheap queue spam that pins queueHead (audit 2026-11-26 L-05).
+        if (x < MIN_BURN_REQUEST) revert RequestTooSmall();
         if (to == address(0)) revert ZeroAddress();
         // Without a delay, use burn: a request made now would mature at once and stay an instant exit after
         // governance raises the delay (audit 2026-11-26 L-04).
