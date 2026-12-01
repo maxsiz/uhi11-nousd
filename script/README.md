@@ -1,16 +1,16 @@
 ### Unichain Sepolia: deploy
 ```shell
-forge script script/testnet/DeployTestnet.s.sol --rpc-url unichain-sepolia --account 0xthree --broadcast --verify --slow
+forge script script/testnet/DeployTestnet.s.sol --rpc-url unichain-sepolia --account three --broadcast --verify --slow
 ```
 ### Unichain Sepolia: price feed seed, 
 from oracle owner 
 0x97ba7778dD9CE27bD4953c136F3B3b7b087E14c1. 
 ```shell
-forge script script/testnet/WireTestFeeds.s.sol --rpc-url unichain-sepolia --account env_deploy_2025 --broadcast 
+forge script script/testnet/WireTestFeeds.s.sol --rpc-url unichain-sepolia --account three --broadcast 
 ```
 ### Unichain Sepolia: check (faucet, mint each token, redeem half)
 ```shell
-forge script script/testnet/Smoke.s.sol --rpc-url unichain-sepolia --account env_deploy_2025 --broadcastArbitrum
+forge script script/testnet/Smoke.s.sol --rpc-url unichain-sepolia --account three --broadcast
 ```
 ### Arbitrum
 ```shell
