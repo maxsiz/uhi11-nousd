@@ -91,6 +91,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const account = useAccount();
   const onchain = useOnchain(chainKey, account.address, !IS_DEMO);
   const [liveActivity, setLiveActivity] = useState<Partial<Record<ChainKey, ActivityItem[]>>>({});
+
+  // Live mode follows the wallet: when it moves to another network where noUSD is deployed, view that one.
+  // Only on a wallet change (state adjusted during render), so picking a network in the header still works
+  // and then shows "wrong network".
+  const walletChain = account.chainId;
+  const [seenWalletChain, setSeenWalletChain] = useState(walletChain);
+  if (walletChain !== seenWalletChain) {
+    setSeenWalletChain(walletChain);
+    const k = IS_DEMO ? undefined : CHAIN_LIST.find((c) => c.live && CHAIN_CONFIG[c.key].chainId === walletChain)?.key;
+    if (k) setChainKey(k);
+  }
   const [loading, setLoading] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
