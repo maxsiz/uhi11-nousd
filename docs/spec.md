@@ -453,7 +453,7 @@ paused token blocks burn until it is unpaused; that is the token's property, not
    large minter got most of it back (audit 2026-11-26 M-04). **Partial:** a minter who splits one mint
    into several in a transaction still recovers most of the fee of the later chunks, because each chunk's
    fee is spread over eligible supply holding the earlier ones (re-audit 2026-11-27 N-01). Closing that
-   needs the fee routed to the treasury or a streamed distribution (accepted for testnet on 2026-12-01; fix before `mintFeeBps` is raised).
+   needs the fee routed to the treasury or a streamed distribution (accepted for v1 on 2026-12-01; fix before `mintFeeBps` is raised).
 
 Reverts if the swap or the add is impossible (out of range, breaker, share cap, supply cap, slippage).
 Pairing with idle costs the minter no swap fee and is value-neutral for holders at par.
@@ -637,7 +637,7 @@ Active). Note: USDT is not standard ERC-20 (no return value) — use SafeERC20 e
 
 | Chain | Candidates (hookless v4) | Oracle | Notes |
 |---|---|---|---|
-| Arbitrum (42161) | USDC/USDT0 fee 8 ($543k, 5.3 %); DAI/USDT0 fee 100 ($22k) | `0x4F59E6454462C9d3851D4B4126DC200FE6209e2D` | feeds for USDC/USDT/DAI wired; heartbeat 255 s |
+| Arbitrum (42161) | **launch set (`script/config/42161.json`, survey 2026-12-01):** USDC/USDT0 fee 8, Active ($562k, ≈5.5 %), `supplyCap` 50k. Not used: DAI/USDT0 and DAI/USDC fee 100 (≈$22–28k, too thin) | `0x4F59E6454462C9d3851D4B4126DC200FE6209e2D` | feeds for USDC/USDT/DAI wired; heartbeat 255 s |
 | Base (8453) | none of the launch pairs; survey before deploy | `0x0A55A8e0Ee3d58e8D7d82803d70092903c593a96` | |
 | Unichain (130) | USDC/USDT0 fee 100 ($151k, 1.3 %) | `0xfE56c2A6cA650F88D8F5bE6b4F18667C91d259b7` | no USDT/USD feed → mint closed (oracle no opinion) |
 
