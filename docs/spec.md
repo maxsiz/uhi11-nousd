@@ -614,7 +614,7 @@ Errors: `MintPaused`, `TokenNotMintable`, `NoPoolForToken`, `PegCheckFailed(pool
 ## 12. Launch configuration
 
 Only existing hookless v4 pools; tokens without a pool are not admitted; the registry decides which
-pools are Active. Data as of 2026-11-24 (Uniswap data.v2, Chainlink directory). The PoolManager address
+pools are Active. Data as of 2026-11-24 (Uniswap data.v2, Chainlink directory); USDC/USDT and the Arbitrum set from a 2026-12-01 survey (GeckoTerminal, hookless checked by pool id). The PoolManager address
 and the initial parameters per chain live in `script/config/<chainId>.json`.
 
 ### Ethereum (1) — initial deployment
@@ -623,6 +623,7 @@ and the initial parameters per chain live in `script/config/<chainId>.json`.
 |---|---|---|---|---|---|---|
 | USDe / USDC | 25 | 1 | `0x56fc29b86900aa0afa6e20b020429bffba1105cfb45070492c67529b46eb48c1` | $861k | 10.8 % | Active |
 | DAI / USDT | 68 | 1 | `0xf6e8088529094bc485561fa2a03e3d19c9a60f5d99a997e8fe16ab4ca2db277a` | $596k | 1.5 % | Active |
+| USDC / USDT | 7 | 1 | `0x0fb0e40cec3bb23e13abc585958a93c796fbea56955e19a23727a716a0423239` | $2.64M | ≈3.9 % (24 h, 2026-12-01) | Active (added 2026-12-01) |
 | USDS / RLUSD | 5 | 1 | `0x9035721b23481db3888fd201b9c2b26dbc3af60258bca65e669f2ed98dc8eb4f` | $50M | 0.17 % | registered, WithdrawOnly (low yield) |
 
 Tokens: USDe `0x4c9EDD5852cd905f086C759E8383e09bff1E68B3`, USDC `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48`,

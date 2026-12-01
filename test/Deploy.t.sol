@@ -36,13 +36,14 @@ contract DeployTest is Test {
     /// @dev The pool ids in script/config/1.json must be exactly the ones listed in spec §12.
     function test_ethereumConfig_poolIdsMatchSpec() public view {
         Deploy.Config memory cfg = script.loadConfig(1, treasury);
-        bytes32[3] memory expected = [
+        bytes32[4] memory expected = [
             bytes32(0x56fc29b86900aa0afa6e20b020429bffba1105cfb45070492c67529b46eb48c1), // USDe/USDC
             bytes32(0xf6e8088529094bc485561fa2a03e3d19c9a60f5d99a997e8fe16ab4ca2db277a), // DAI/USDT
+            bytes32(0x0fb0e40cec3bb23e13abc585958a93c796fbea56955e19a23727a716a0423239), // USDC/USDT
             bytes32(0x9035721b23481db3888fd201b9c2b26dbc3af60258bca65e669f2ed98dc8eb4f) // USDS/RLUSD
         ];
-        assertEq(cfg.pools.length, 3);
-        for (uint256 i; i < 3; ++i) {
+        assertEq(cfg.pools.length, 4);
+        for (uint256 i; i < 4; ++i) {
             assertEq(PoolId.unwrap(script.poolKey(cfg.pools[i]).toId()), expected[i]);
         }
         assertEq(address(cfg.poolManager), 0x000000000004444c5dc75cB358380D2e3dE08A90);
@@ -64,7 +65,7 @@ contract DeployTest is Test {
         assertEq(address(d.manager.poolManager()), address(cfg.poolManager));
         assertEq(d.token.manager(), address(d.manager));
         assertEq(d.registry.manager(), address(d.manager));
-        assertEq(d.registry.poolCount(), 3);
+        assertEq(d.registry.poolCount(), 4);
         assertEq(d.registry.params().oracle, cfg.oracle);
         assertEq(d.registry.params().supplyCap, 100_000e18);
         assertTrue(d.registry.tokens(Currency.wrap(cfg.tokens[0].token)).mintable);
@@ -76,7 +77,8 @@ contract DeployTest is Test {
         assertLe(p.tickLower, par - 100);
         assertGt(p.tickUpper, par + 100);
         assertEq(uint8(p.status), uint8(NoUSDRegistry.PoolStatus.Active));
-        assertEq(uint8(d.registry.pool(script.poolKey(cfg.pools[2]).toId()).status), 2);
+        assertEq(uint8(d.registry.pool(script.poolKey(cfg.pools[2]).toId()).status), 1);
+        assertEq(uint8(d.registry.pool(script.poolKey(cfg.pools[3]).toId()).status), 2);
 
         // Setup phase is over: loosening now needs the timelock.
         vm.prank(address(script));

@@ -60,7 +60,7 @@ contract EthereumForkTest is Test {
     using StateLibrary for IPoolManager;
     using PoolIdLibrary for PoolKey;
 
-    uint256 internal constant BLOCK = 26_490_770; // pinned: reproducible and cached
+    uint256 internal constant BLOCK = 26_535_391; // pinned: reproducible and cached
     uint256 internal constant DEADLINE = type(uint256).max;
 
     address internal constant USDE = 0x4c9EDD5852cd905f086C759E8383e09bff1E68B3;
@@ -239,6 +239,6 @@ contract EthereumForkTest is Test {
 
         g = gasleft();
         mgr.sync();
-        emit log_named_uint("fork sync, 3 registered pools", g - gasleft());
+        emit log_named_uint("fork sync, 4 registered pools", g - gasleft());
     }
 }

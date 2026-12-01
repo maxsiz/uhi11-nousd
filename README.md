@@ -120,7 +120,7 @@ ship as a new version; holders migrate by redeeming v1 and minting the new one.
 
 | Chain | Launch set | Supply cap | Config |
 |---|---|---|---|
-| Ethereum (1) | USDe/USDC, DAI/USDT | 100k | [`script/config/1.json`](script/config/1.json) |
+| Ethereum (1) | USDe/USDC, DAI/USDT, USDC/USDT | 100k | [`script/config/1.json`](script/config/1.json) |
 | Arbitrum (42161) | USDC/USDT0 | 50k | [`script/config/42161.json`](script/config/42161.json) |
 | Unichain Sepolia (1301) | three test stables with a faucet (demo) | 1M | [`script/testnet/`](script/testnet/README.md) |
 
