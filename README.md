@@ -4,7 +4,7 @@
 noUSD, and the pool fees go to the people holding it. Redeem any time for your slice of every position, in
 kind, to any address.
 
-- Live app (demo mode until the contracts are deployed; v1 is experimental, see [Deployments](#deployments)): **https://nousd.envelop.is**
+- Live app (Ethereum, Arbitrum, Unichain Sepolia; v1 is experimental, see [Deployments](#deployments)): **https://nousd.envelop.is**
 - Demo video: _link added on submission_
 - Uniswap Hook Incubator, cohort UHI11
 
@@ -91,7 +91,7 @@ git submodule update --init --recursive
 forge fmt --check && forge build --sizes && forge test -vvv
 ```
 
-- **138 tests**: unit and fuzz tests for the token, registry and manager; signature tests (permit,
+- **152 tests**: unit and fuzz tests for the token, registry and manager; signature tests (permit,
   EIP-3009, ERC-1271, EIP-7702); a deployment test; a token invariant suite (balances sum to supply,
   unclaimed covers pending; 64 runs × 64 calls); a solvency check after every manager scenario (the body
   covers liabilities at the credit price); and gas tests.
