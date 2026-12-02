@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LiveDot, PairChips, Skeleton, TokenChip } from "@/components/ui";
+import { ImpactSection, NoHookSection, ProblemSection, YieldSection } from "@/components/Explainers";
 import { UnlockCycle } from "@/components/UnlockCycle";
 import { FAQ } from "@/lib/data/mock";
 import { agoOrDash, fmt, pctOrDash, ratio } from "@/lib/format";
@@ -16,10 +17,10 @@ const HOW_ICONS: string[][] = [
   ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
 ];
 
-const HOW_STEPS: [string, string, string, boolean][] = [
-  ["01 · MINT", "Deposit a stable", "USDC, USDT, DAI or USDe. You get noUSD for the value it adds.", false],
+const howSteps = (tokens: string): [string, string, string, boolean][] => [
+  ["01 · MINT", "Deposit a stable", `${tokens}. You get noUSD for the value it adds.`, false],
   ["02 · SAME TX", "Works as Uniswap v4 liquidity", "A small part may be swapped to pair it (≈ 0.01–0.03 %). Leftover comes back.", false],
-  ["03 · HOLD", "Fees accrue to holders", "Earnings grow at every sync — hourly on L2, daily on Ethereum.", true],
+  ["03 · HOLD", "Fees accrue to holders", "Earnings grow at every sync — every mint, redeem and claim runs one, and anyone can call it.", true],
   ["04 · EXIT OR KEEP", "Claim or Redeem", "Claim earnings and keep holding — or redeem for the basket, to any address.", false],
 ];
 
@@ -56,6 +57,7 @@ export default function Landing() {
   const bar = basket.map((b) => ({ sym: b.sym, pct: b.pct, color: colors[b.sym] }));
   const active = c.pools.filter((p) => p.status === "Active").length;
   const idleSum = c.idle.reduce((a, b) => a + b[1], 0);
+  const tokenList = c.mintable.length ? c.mintable.join(c.mintable.length > 2 ? ", " : " or ").replace(/, ([^,]*)$/, " or $1") : "Any allowed stable";
 
   const strip: { label: string; value: string; accent?: boolean }[] = [
     { label: "noUSD supply", value: fmt(c.supply) },
@@ -126,12 +128,15 @@ export default function Landing() {
         ))}
       </section>
 
+      <ProblemSection />
+      <NoHookSection />
       <UnlockCycle />
+      <YieldSection />
 
       <section id="how" className="flex scroll-mt-20 flex-col gap-[18px] pt-[72px]">
         <div className="flex flex-col gap-[6px]">
           <span className="eyebrow">HOW IT WORKS</span>
-          <h2 className="h2 m-0">From one stable to a share of the whole pool</h2>
+          <h2 className="h2 m-0">Mint, hold, claim or redeem</h2>
         </div>
         <div className="rounded-[18px] border border-line bg-[linear-gradient(180deg,#101319,#0C0F14)] px-6 pb-[26px] pt-7">
           <div className="relative hidden h-[84px] md:block">
@@ -160,7 +165,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-[22px] text-center sm:grid-cols-2 md:grid-cols-4">
-            {HOW_STEPS.map(([tag, title, body, on]) => (
+            {howSteps(tokenList).map(([tag, title, body, on]) => (
               <div key={tag} className="flex flex-col items-center gap-[7px]">
                 <span className={`num text-[11px] ${on ? "text-accent" : "text-tx2"}`}>{tag}</span>
                 <span className="font-display text-[16px] font-semibold">{title}</span>
@@ -250,6 +255,8 @@ export default function Landing() {
           ))}
         </div>
       </section>
+
+      <ImpactSection />
 
       <section className="grid grid-cols-[minmax(0,1fr)] gap-10 pt-[72px] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="flex flex-col gap-[6px]">

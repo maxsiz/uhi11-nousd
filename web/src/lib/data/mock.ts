@@ -192,7 +192,7 @@ export const FAQ: [string, string][] = [
   ],
   [
     "Where do earnings come from?",
-    "From trading fees in the Uniswap v4 stable pools the basket provides liquidity to. When the protocol syncs (hourly on L2, daily on Ethereum), new fees are added to every holder's accrued earnings.",
+    "From trading fees in the Uniswap v4 stable pools the basket provides liquidity to. Every sync adds the new fees to every holder's accrued earnings, at par. Each mint, redeem and claim runs a sync, and anyone can call one.",
   ],
   [
     "Why do I get several tokens on redeem?",
@@ -204,7 +204,7 @@ export const FAQ: [string, string][] = [
   ],
   [
     "What does \"per chain\" mean?",
-    "Each network has its own independent noUSD with its own basket. noUSD on Ethereum is not the same token as noUSD on Unichain, and there is no bridge between them.",
+    "Each network has its own independent noUSD with its own basket. noUSD on Ethereum is not the same token as noUSD on Arbitrum, and there is no bridge between them.",
   ],
   [
     "What are the fees?",

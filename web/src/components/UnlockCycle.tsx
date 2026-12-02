@@ -261,7 +261,7 @@ export function UnlockCycle() {
     >
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="flex max-w-[640px] flex-col gap-2">
-          <span className="eyebrow">BUILT ON UNISWAP V4 · NO HOOK NEEDED</span>
+          <span className="eyebrow">BUILT ON UNISWAP V4 · FLASH ACCOUNTING · SINGLETON · ERC-6909</span>
           <h2 id="unlock-title" className="h2 m-0">
             Every mint and redeem is one <span className="num text-accent">unlock()</span>
           </h2>
