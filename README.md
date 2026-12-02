@@ -6,7 +6,8 @@ kind, to any address.
 
 - Live app (Ethereum, Arbitrum, Unichain Sepolia; v1 is experimental, see [Deployments](#deployments)): **https://nousd.envelop.is**
 - Demo video: _link added on submission_
-- Uniswap Hook Incubator, cohort UHI11
+- Uniswap Hook Incubator, cohort UHI11 (Hookathon ID HK-UHI11-1281)
+- **Reviewing, or asking an AI agent about it?** Start at [`AGENTS.md`](AGENTS.md): every claim mapped to the code, tests and deployed contracts. A plain-text summary for language models is at https://nousd.envelop.is/llms.txt.
 
 ## Why it is a Uniswap v4 project
 
@@ -123,6 +124,14 @@ ship as a new version; holders migrate by redeeming v1 and minting the new one.
 | Ethereum (1) | USDe/USDC, DAI/USDT, USDC/USDT | 100k | [`script/config/1.json`](script/config/1.json) |
 | Arbitrum (42161) | USDC/USDT0 | 50k | [`script/config/42161.json`](script/config/42161.json) |
 | Unichain Sepolia (1301) | three test stables with a faucet (demo) | 1M | [`script/testnet/`](script/testnet/README.md) |
+
+Contracts (verified source on Sourcify; full addresses, pool ids and deploy blocks in [`deployments/`](deployments/)):
+
+| Chain | NoUSD (token) | NoUSDPositionManager | NoUSDRegistry |
+|---|---|---|---|
+| Ethereum | [`0x67272f71F1E2Cc56e7b7f3205Bd91fE6fBacE3c0`](https://etherscan.io/address/0x67272f71F1E2Cc56e7b7f3205Bd91fE6fBacE3c0) | [`0x2e5D64192A86eBAf1bD877E76E73BBE31b779c1f`](https://etherscan.io/address/0x2e5D64192A86eBAf1bD877E76E73BBE31b779c1f) | [`0x20855d51703affaE403FF55EEF467DeE1B2c54dc`](https://etherscan.io/address/0x20855d51703affaE403FF55EEF467DeE1B2c54dc) |
+| Arbitrum | [`0x1bDac8eDAe76f64846E850D644C768eC1489CD40`](https://arbiscan.io/address/0x1bDac8eDAe76f64846E850D644C768eC1489CD40) | [`0x248C2635812d1d28543355007daE00f7c5394629`](https://arbiscan.io/address/0x248C2635812d1d28543355007daE00f7c5394629) | [`0xf55D81278f6897B7Fb2Ba366F4e590D3Ede2f2a9`](https://arbiscan.io/address/0xf55D81278f6897B7Fb2Ba366F4e590D3Ede2f2a9) |
+| Unichain Sepolia | `0xD5a24766639cAD194d933C0E7ba156eAB5239b85` | `0x0E28fCf448EE9481FbaC88644fA40dA8C0f719d8` | `0x32452a25D664d4ccD781e082129Aa07CDB276D88` |
 
 Deploy with [`script/Deploy.s.sol`](script/Deploy.s.sol) (`NOUSD_OWNER` defaults to the sender, who hands
 the registry over to a Safe later). Each run writes its addresses to `deployments/<chainId>.json`:
