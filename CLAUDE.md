@@ -29,5 +29,28 @@ git submodule update --init --recursive
 forge fmt --check && forge build --sizes && forge test -vvv
 ```
 
+## Deployment: 3 contracts + 5 linked libraries
+
+A deployment is **8 contracts**, not 3. `NoUSDPositionManager` would exceed EIP-170 on its own, so
+`Settlement`, `PoolSelection`, `SwapStep`, `PositionMath` and `BurnQueue` are external libraries with
+`public` functions: the manager `DELEGATECALL`s them (they run on the manager's storage and have no state
+of their own). `script/Deploy.s.sol` never mentions them — **`forge script` deploys and links them
+itself**, first, through the CREATE2 deployer `0x4e59b44847b379578588920cA78FbF26c0B4956C` (salt 0), then
+writes their addresses into the manager's bytecode. They are listed under `libraries` in
+`broadcast/Deploy.s.sol/<chainId>/run-latest.json` (and are the extra 5 in explorer verification).
+
+- Order on a fresh run: 5 × CREATE2 libraries → registry (+ config calls) → manager → token →
+  `registry.setManager`.
+- A library's address is a function of its exact init code, so it changes with any byte of the build
+  (sources, comments via the metadata hash, compiler version or settings, remappings). Ethereum and
+  Arbitrum v1 have different library addresses for this reason.
+- If a library with identical code already exists at its CREATE2 address, forge **reuses it** and sends no
+  transaction (checked on an Arbitrum fork: a second run deployed only registry, manager and token). If
+  the build differs, new libraries are deployed; old ones just stay unused.
+- To see in advance: a dry run (no `--broadcast`) lists the CREATE2 library transactions it would send.
+- The three main contracts are bound to each other for good: the manager is built with the registry and
+  the token's precomputed address, the token with the manager's, and `registry.setManager` is one-shot
+  (it ends the setup phase). So "redeploying one of them" means deploying a whole new set.
+
 Fork tests are env-gated by the variables behind `foundry.toml` `[rpc_endpoints]` (`ENVELOP_MAINNET` for
 Ethereum; L2 ones likewise) — forge reads them from the git-ignored `.env` — and skip without RPC.
