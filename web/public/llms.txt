@@ -1,0 +1,51 @@
+# noUSD
+
+> noUSD is an ERC-20 stablecoin that is itself a share of Uniswap v4 stable/stable liquidity. Deposit an allowed stable (USDC, USDT, DAI, USDe), receive noUSD for the value the deposit adds; swap fees earned by the shared positions accrue to every holder and are claimed in stables. Redeem any time for a pro-rata slice of every position, in kind, to any address. Built for the Uniswap Hook Incubator (UHI11, Hookathon ID HK-UHI11-1281). Live on Ethereum and Arbitrum; v1 is experimental.
+
+## What it is, in one paragraph
+
+Stable/stable pools on Uniswap earn real fees, but stablecoins held in a wallet earn nothing, and an LP position is an NFT, not money. noUSD merges the two: one immutable `NoUSDPositionManager` holds one liquidity position per registered pool, the `NoUSD` token is the claim on all of them, and a fee accumulator pays holders without rebasing. 1 noUSD is one unit of the stable basket (stables count 1:1 with each other); it is not a promise of exactly $1 — if a collateral stable depegs, noUSD reflects it and minting with that stable closes, while exits never close.
+
+## How it uses Uniswap v4 (no hook, on purpose)
+
+- No hook is deployed. A hooked pool is a new, empty pool; stable liquidity already lives in hookless v4 pools, so noUSD deepens those instead of fragmenting it. The registry rejects any pool with hooks (`PoolHasHooks`). The organisers approved the hook-requirement exception.
+- Flash accounting: a whole mint (settle the deposit into the PoolManager, swap only the missing side, add liquidity, close every delta, check the price guard) runs inside one `PoolManager.unlock`; so does a redeem. The user's wallet sees two token transfers on mint: the deposit and the change.
+- Singleton: the pairing swap and the liquidity add can hit different pools in the same unlock; a redeem removes the same share from every position in one call.
+- ERC-6909 claims: leftovers ("idle") stay inside the PoolManager as the manager's claims and pair the next mint without a swap.
+- Fees per position come from v4 `feeGrowthInside`; pool selection uses `feeGrowthGlobal` over a 7–14 day window.
+
+## Where the yield comes from
+
+Traders pay swap fees in the pools → `sync()` values the fees the positions earned at par and adds them to `accPerShare` (earnings per noUSD) → holders `claim()` in stables and keep their noUSD, or `burn()` (redeem) for their slice. `sync()` is permissionless and every mint, redeem and claim runs it. Each mint goes to one pool chosen on-chain: among pools that are Active, priced in range and under their share cap, the best `feeYield × L_pool / (L_pool + L_ours + L_new) × weight`.
+
+## Safety model
+
+- Immutable contracts (no proxies); every parameter has a hard cap in code.
+- No operator role: nobody can move funds; maintenance calls are permissionless and condition-checked.
+- Redeem and claim can never be paused (a burn delay, capped at 7 days in code, is 0 today); loosening a parameter waits a 48 h on-chain timelock, tightening is immediate.
+- A Chainlink-referenced price guard (the deployed unisafe `ChainlinkPriceOracle`) gates minting only.
+- Exposure is bounded by `supplyCap`. Audit reports with known open findings are published in the repository.
+
+## Deployments (immutable, v1)
+
+Ethereum (chainId 1):
+- NoUSD token: https://etherscan.io/address/0x67272f71F1E2Cc56e7b7f3205Bd91fE6fBacE3c0
+- NoUSDPositionManager: https://etherscan.io/address/0x2e5D64192A86eBAf1bD877E76E73BBE31b779c1f
+- NoUSDRegistry: https://etherscan.io/address/0x20855d51703affaE403FF55EEF467DeE1B2c54dc
+
+Arbitrum One (chainId 42161):
+- NoUSD token: https://arbiscan.io/address/0x1bDac8eDAe76f64846E850D644C768eC1489CD40
+- NoUSDPositionManager: https://arbiscan.io/address/0x248C2635812d1d28543355007daE00f7c5394629
+- NoUSDRegistry: https://arbiscan.io/address/0xf55D81278f6897B7Fb2Ba366F4e590D3Ede2f2a9
+
+Unichain Sepolia (chainId 1301, testnet with a faucet): token 0xD5a24766639cAD194d933C0E7ba156eAB5239b85, manager 0x0E28fCf448EE9481FbaC88644fA40dA8C0f719d8, registry 0x32452a25D664d4ccD781e082129Aa07CDB276D88.
+
+## Links
+
+- [Source code](https://github.com/maxsiz/uhi11-nousd): Solidity (Foundry) and the web app
+- [Guide for reviewers and AI agents](https://github.com/maxsiz/uhi11-nousd/blob/main/AGENTS.md): every claim mapped to code and tests, how to verify
+- [README](https://github.com/maxsiz/uhi11-nousd#readme): overview, v4 features, tests, gas, deployments
+- [Specification](https://github.com/maxsiz/uhi11-nousd/blob/main/docs/spec.md): the source of truth for the contracts
+- [Design rationale and decision log](https://github.com/maxsiz/uhi11-nousd/blob/main/docs/vision.md)
+- [Audit reports](https://github.com/maxsiz/uhi11-nousd/tree/main/docs/audits)
+- [Live app](https://nousd.envelop.is/app), [Reserves (live on-chain backing)](https://nousd.envelop.is/reserves), [Governance (parameters and caps)](https://nousd.envelop.is/governance)

@@ -16,7 +16,31 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://nousd.envelop.is"),
   title: { default: "noUSD — one stablecoin, backed by Uniswap v4 stable liquidity", template: "%s — noUSD" },
   description:
-    "Deposit any allowed stable, get noUSD and earn the pool fees. Redeem for the basket any time, to any address. In the Envelop family.",
+    "noUSD is an ERC-20 stablecoin that is a share of Uniswap v4 stable/stable liquidity. Deposit any allowed stable, earn the pool fees, redeem for the basket any time, to any address. Hookless v4: flash accounting, singleton, ERC-6909. Live on Ethereum and Arbitrum.",
+  alternates: { types: { "text/plain": "/llms.txt" } },
+  openGraph: {
+    type: "website",
+    siteName: "noUSD",
+    title: "noUSD — one stablecoin, backed by Uniswap v4 stable liquidity",
+    description: "The stablecoin is the LP share: swap fees from Uniswap v4 stable pools accrue to every holder. Redeem any time for a slice of every pool.",
+  },
+  twitter: { card: "summary" },
+};
+
+// Structured summary for search engines and AI agents; the long form is /llms.txt.
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "noUSD",
+  applicationCategory: "FinanceApplication",
+  operatingSystem: "Web, Ethereum, Arbitrum",
+  url: "https://nousd.envelop.is",
+  description:
+    "An ERC-20 stablecoin that is itself a share of Uniswap v4 stable/stable liquidity. Mint and redeem each run inside one PoolManager.unlock; fees accrue to holders and are claimed in stables. No hook: it deepens existing hookless v4 pools.",
+  softwareVersion: "1.0.0",
+  isAccessibleForFree: true,
+  sameAs: ["https://github.com/maxsiz/uhi11-nousd"],
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 };
 
 export const viewport: Viewport = { themeColor: "#0A0C10", width: "device-width", initialScale: 1, viewportFit: "cover" };
@@ -25,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
       <body className="flex min-h-screen flex-col bg-bg font-sans text-[14px] text-tx antialiased">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
         <Providers>
           <DemoBanner />
           <Header />

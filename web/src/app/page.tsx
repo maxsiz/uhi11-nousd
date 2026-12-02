@@ -195,7 +195,7 @@ export default function Landing() {
         </div>
         <div className="flex flex-col gap-5 rounded-[18px] border border-line bg-s1 p-[22px]">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="font-display text-[30px] font-semibold tabular-nums tracking-[-.02em]">${fmt(c.backing)}</span>
+            {app.loading ? <Skeleton className="h-8 w-32" /> : <span className="font-display text-[30px] font-semibold tabular-nums tracking-[-.02em]">${fmt(c.backing)}</span>}
             <span className="text-[13px] text-tx2">
               backing at par · <span className="num text-accent">{pctOrDash(ratio(c.backing, c.supply) * 100, 2)}</span> of supply
             </span>

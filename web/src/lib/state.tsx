@@ -199,7 +199,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       chains: CHAIN_LIST,
       onchain,
       history: hist,
-      loading,
+      // Live numbers aren't known until the first reads land (and never in the server render): skeletons,
+      // not zeros, so a reader without JS doesn't take an empty strip for an empty protocol.
+      loading: loading || (live && !onchain.ready),
       flashLoading,
       advanced,
       toggleAdvanced: () => setAdvanced((a) => !a),
