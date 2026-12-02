@@ -6,6 +6,9 @@ Recorded by a person: no AI voice (hackathon rule). Target 4:30, which leaves ro
 Judging weights, to keep the emphasis right: idea 30 %, execution 25 %, impact 20 %, functionality 15 %,
 pitch 10 %.
 
+Everything on screen is the live app at nousd.envelop.is against the deployed contracts: real
+transactions on **Arbitrum** (cheap, fast blocks), Ethereum shown for scale. No mock states.
+
 ---
 
 ## 0:00 – 0:30 · The problem (idea)
@@ -17,85 +20,95 @@ people who hold them. And if you're an LP, you hold an NFT position instead of m
 merges the two: the stablecoin **is** the LP share. You deposit any allowed stable, get noUSD, and the pool
 fees go to whoever holds it."
 
-## 0:30 – 1:40 · Why this is a v4 project (execution, the core)
+## 0:30 – 1:30 · Why this is a v4 project (execution, the core)
 
 **Show:** scroll to "Every mint and redeem is one unlock()". Let the mint walkthrough play, pausing on
 steps 1, 3 and 5 by clicking them. Point at the delta ledger.
 
 **Say:**
-- "noUSD has no hook, and that's deliberate. It lives inside v4's PoolManager and uses what v4 added:
-  flash accounting, the singleton and ERC-6909."
+- "noUSD has no hook, and that's deliberate: a hooked pool starts empty, while stable liquidity already
+  lives in hookless v4 pools. We add depth to those pools instead of splitting it. noUSD lives inside
+  v4's PoolManager and uses what v4 added: flash accounting, the singleton and ERC-6909."
 - Step 1: "Your deposit goes straight into the PoolManager — not to our contract. The manager gets a
   credit."
-- Step 2: "We pair it with idle balances that already sit in the PoolManager as ERC-6909 claims."
-- Step 3: "Only the missing part is swapped — as a delta, in any registered pool, never past the depeg
-  limit. Thanks to the singleton, the swap and the add can be in different pools."
-- Step 5: "Then every delta is closed. Look at the counter: in the whole mint, only **two** token
-  transfers touch your wallet — the deposit and the change."
-- Step 6: "Finally the price guard checks the pegs against Chainlink, and the share cap is enforced. If
-  anything is off, the whole unlock reverts."
+- Step 3: "Only the missing part is swapped — as a delta, never past the depeg limit. Thanks to the
+  singleton, the swap and the add can be in different pools."
+- Step 5: "Then every delta is closed. In the whole mint only **two** token transfers touch your wallet —
+  the deposit and the change. Leftovers stay in the PoolManager as ERC-6909 claims and pair the next
+  mint."
 
-**Show:** switch to Redeem and let it play.
+**Show:** switch the walkthrough to Redeem and let it play a few steps.
 
-**Say:** "Redeem is one unlock too: a slice of every position and of idle, paid with `take` straight to
-any address you choose."
+**Say:** "Redeem is one unlock too: a slice of every position and of the leftovers, paid straight to any
+address you choose."
 
-## 1:40 – 3:10 · The app (functionality)
+## 1:30 – 2:40 · A real mint (functionality)
 
-**Show:** App → Mint. Type 10,000 USDC. Point at the preview: pool, pairing, swap cost, "You receive",
-minimum received, price guard, supply cap. Mint → success screen.
+**Show:** connect the wallet, network **Arbitrum**. App → Mint, USDC, type **5**. Point at the preview:
+"You receive", minimum received, price guard, then the **Pool choice · made by the contract at mint**
+panel and the "Goes to pool" row.
 
-**Say:** "The preview shows exactly what the unlock will do. Pairing with idle means there's often no swap
-at all."
+**Say:** "This is mainnet Arbitrum, the deployed contracts. Before I sign, the app shows exactly what the
+contract will do — including which pool it picks. The choice isn't ours: the contract scores every active
+pool by its recent fee yield, diluted by our own share, and skips any pool that's out of range or at its
+share cap."
 
-**Show:** Prototype states → Mint outcome "USDT off par", pick USDT in the token list. Point at the
-"Off par" tag, the notice and the disabled CTA. Then "Slippage".
+**Show:** Approve (exact amount) → Mint → success. Open the transaction on Arbiscan for two seconds:
+deposit in, noUSD out.
 
-**Say:** "If a stable depegs, minting with it closes. Exits never close."
+**Say:** "Exact approval, one transaction, and noUSD is in my wallet."
 
-**Show:** Redeem → pick "Custom address" → back to "My wallet". Prototype states → "USDT refuses my
-wallet" → redeem → refused card → "Use a custom address".
+## 2:40 – 3:20 · Where the yield comes from (functionality, impact)
 
-**Say:** "Redeem pays in kind, to any address. If a token has frozen your address, nothing is lost — the
-whole redeem reverts and you pick another address."
+**Show:** Reserves on Arbitrum. Pools table: our share vs cap, price vs par, **Fee APR**, In range. Then
+the four tiles **Earned by positions / To holders / Protocol cut / Waiting for sync**. Click **Sync now**
+and confirm; the "Waiting for sync" amount moves into "Earned".
 
-**Show:** Earnings → Claim. Prototype states → Wallet "Contract" → the opt-in card.
+**Say:** "Everything that backs noUSD is read on-chain. Each pool shows our position, how far its price
+is from par and what it earns. Fees accrue in the pools; `sync` — which anyone can call, and every mint,
+redeem and claim calls anyway — books them to holders. Our positions are tiny today, so the numbers are
+fractions of a cent, but they're real fees from real swaps."
 
-**Say:** "Earnings are claimed in stables while you keep your noUSD. Contracts such as pools and vaults
-are opted out until they opt in, so they don't silently soak up the yield."
+**Show:** switch the network to **Ethereum** for three seconds: the same page, three pools.
 
-## 3:10 – 3:50 · Safety and governance (execution, impact)
+**Say:** "Same contracts on Ethereum, with its own set of stable pools."
 
-**Show:** Reserves (pools table: share vs cap, price vs par), then Governance (parameters with hard caps,
-timelock queue).
+## 3:20 – 3:50 · Claim and redeem (functionality)
 
-**Say:** "Everything that backs noUSD is on-chain and public. No operator can move funds. Every
-maintenance call is permissionless. Contracts are immutable, every parameter has a hard cap in code,
-loosening waits 48 hours, and redeem and claim can never be paused."
+**Show:** App → Earn: the unclaimed amount → Claim → confirm. Then Redeem: type **1**, pick
+"Custom address" for a moment and back to "My wallet", point at the basket rows → Redeem → success.
 
-## 3:50 – 4:20 · It works (functionality)
+**Say:** "Earnings are claimed in stables while you keep your noUSD. Redeem pays in kind — your share of
+every position — to any address. If a stable depegs, minting with it closes; exits never close."
 
-**Show:** terminal: `forge test --summary` (138 passing), then the fork test line; the README gas table.
+## 3:50 – 4:15 · Safety and proof (execution)
 
-**Say:** "138 tests, including fuzzing, invariants and mainnet fork tests against the real USDe/USDC and
-DAI/USDT pools and the deployed price guard. A mint — settle, swap, add, refund and checks — costs about
-600k gas."
+**Show:** Governance (parameters with hard caps, owner, timelock), then a terminal: `forge test` —
+**152 passing**; the README gas table.
 
-## 4:20 – 4:45 · Impact and close
+**Say:** "No operator can move funds, every maintenance call is permissionless. The contracts are
+immutable, every parameter has a hard cap in code, loosening waits 48 hours, and redeem and claim can
+never be paused. 152 tests — fuzzing, invariants and mainnet fork tests against the real pools. A full
+mint costs about 600k gas."
+
+## 4:15 – 4:40 · Impact and close
 
 **Show:** back to the landing hero.
 
 **Say:** "noUSD makes existing v4 stable pools deeper instead of fragmenting liquidity. It turns LP fees
-into a stablecoin yield anyone can hold, transfer or use as a payment token — it even supports gasless
-EIP-3009 transfers. noUSD: one stablecoin, backed by Uniswap v4 stable liquidity. Thanks!"
+into a stablecoin yield anyone can hold, transfer or pay with — it even supports gasless EIP-3009
+transfers. It's live on Ethereum and Arbitrum today. noUSD: one stablecoin, backed by Uniswap v4 stable
+liquidity. Thanks!"
 
 ---
 
 ### Recording checklist
 
-- Demo mode is on in production: the Prototype states dock is bottom-left. Reset the states between
-  takes.
-- If the contracts are deployed before recording, replace the Prototype-states parts with real
-  transactions on testnet and say so.
+- Wallet on Arbitrum with ~10 USDC and a little ETH for gas; the same wallet already holds some noUSD so
+  Earn has something to claim.
+- Do a dry run first: the approve, mint, sync, claim and redeem each need a wallet confirmation — cut the
+  waits in editing, not by skipping steps.
+- Don't record right after a sync: "Waiting for sync" is then $0.00 and the Sync now moment shows nothing.
+  An hour or more after the last one is fine.
 - Mention once that the hook exception was approved, if the judges might ask.
-- Keep it under 5:00 — cut 3:10–3:50 first if it runs long.
+- Keep it under 5:00 — cut the Ethereum switch and the Custom-address detour first if it runs long.
