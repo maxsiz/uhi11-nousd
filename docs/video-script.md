@@ -13,7 +13,8 @@ transactions on **Arbitrum** (cheap, fast blocks), Ethereum shown for scale. No 
 
 ## 0:00 – 0:30 · The problem (idea)
 
-**Show:** the landing hero at nousd.envelop.is.
+**Show:** the landing hero at nousd.envelop.is, then scroll to **The stablecoin is the LP share**: the
+"Today · pick one" side, then "noUSD · both at once".
 
 **Say:** "Stable/stable pools on Uniswap earn real fees, but the stablecoins in them earn nothing for the
 people who hold them. And if you're an LP, you hold an NFT position instead of money you can spend. noUSD
@@ -22,8 +23,9 @@ fees go to whoever holds it."
 
 ## 0:30 – 1:30 · Why this is a v4 project (execution, the core)
 
-**Show:** scroll to "Every mint and redeem is one unlock()". Let the mint walkthrough play, pausing on
-steps 1, 3 and 5 by clicking them. Point at the delta ledger.
+**Show:** **Deeper pools, not more pools** — the hooked pool that starts empty next to the existing pool
+with "+ noUSD" on top. Then scroll to "Every mint and redeem is one unlock()". Let the mint walkthrough
+play, pausing on steps 1, 3 and 5 by clicking them. Point at the delta ledger.
 
 **Say:**
 - "noUSD has no hook, and that's deliberate: a hooked pool starts empty, while stable liquidity already
@@ -60,7 +62,9 @@ deposit in, noUSD out.
 
 ## 2:40 – 3:20 · Where the yield comes from (functionality, impact)
 
-**Show:** Reserves on Arbitrum. Pools table: our share vs cap, price vs par, **Fee APR**, In range. Then
+**Show:** on the landing, **Swap fees, booked to every holder** for a few seconds (traders → pools →
+sync() → earnings per noUSD → claim / redeem), and the "Which pool gets your deposit" card. Then Reserves on
+Arbitrum. Pools table: our share vs cap, price vs par, **Fee APR**, In range. Then
 the four tiles **Earned by positions / To holders / Protocol cut / Waiting for sync**. Click **Sync now**
 and confirm; the "Waiting for sync" amount moves into "Earned".
 
@@ -93,7 +97,7 @@ mint costs about 600k gas."
 
 ## 4:15 – 4:40 · Impact and close
 
-**Show:** back to the landing hero.
+**Show:** the landing's **Why it matters** cards, then the hero.
 
 **Say:** "noUSD makes existing v4 stable pools deeper instead of fragmenting liquidity. It turns LP fees
 into a stablecoin yield anyone can hold, transfer or pay with — it even supports gasless EIP-3009
