@@ -62,6 +62,9 @@ describe("history views", () => {
     expect(s.lastSyncAgo).toBe(day);
     expect(s.apr7).toBeCloseTo(0.001 * (365 / 7) * 100, 6);
     expect(s.apr30).toBeCloseTo(0.001 * (365 / 10) * 100, 6);
+    expect(s.toHolders).toBe(1n);
+    expect(s.toProtocol).toBe(0n);
+    expect(s.earnedSince).toBeNaN();
     expect(syncStats({ ...h, headTime: 3600, times: { "1": 0, "5": 1800 } }).apr7).toBeNaN();
   });
 });

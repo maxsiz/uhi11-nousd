@@ -7,13 +7,16 @@ import { CHAIN_CONFIG, type ChainConfig } from "./config";
 import { noUSDAbi, noUSDPositionManagerAbi, noUSDRegistryAbi } from "./generated";
 import { stateViewAbi, priceOracleAbi } from "./extraAbi";
 import type { SelectionPool } from "./selection";
-import { amountsForLiquidity } from "./v4math";
+import { amountsForLiquidity, feesBetween } from "./v4math";
 
 // Reads one chain's noUSD deployment and the connected account into the read model the screens render
 // (`LiveChain`), plus the raw bigints the transactions need. Everything is valued at par, 18 decimals.
 
 const E18 = 10n ** 18n;
 const REFRESH_MS = 30_000;
+const YEAR = 365n * 86_400n;
+/** A fee APR over less than this is noise. */
+const MIN_APR_SPAN = 3_600n;
 
 export interface TokenInfo {
   sym: Sym;
@@ -89,6 +92,10 @@ function empty(cfg: ChainConfig): LiveChain {
     treasury: 0,
     apr7: NaN,
     apr30: NaN,
+    earned: NaN,
+    earnedProtocol: NaN,
+    earnedSince: NaN,
+    unsynced: NaN,
     cap: 0,
     token: cfg.deployment?.token ?? "",
     mintable: [],
@@ -171,14 +178,18 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
     const liq = ok<bigint>(at(1)) ?? 0n;
     const slot0 = ok<readonly [bigint, number, number, number]>(at(2));
     const poolLiq = ok<bigint>(at(3)) ?? 0n;
-    const pos = ok<readonly [number, number, ...unknown[]]>(at(4));
-    const ob = ok<readonly [{ t: bigint; fg0: bigint; fg1: bigint }, unknown]>(at(5));
+    const pos = ok<readonly [number, number, number, number, Address, Address, number, number, bigint, bigint]>(at(4));
+    type Ob = { t: bigint; fg0: bigint; fg1: bigint };
+    const ob = ok<readonly [Ob, Ob]>(at(5));
     const fg = ok<readonly [bigint, bigint]>(at(6));
     // A created position keeps its own range (applyRange may have moved it off the registry preset).
     const created = !!pos && pos[0] !== pos[1];
     const lo = created ? pos[0] : (cfgP?.tickLower ?? 0);
     const hi = created ? pos[1] : (cfgP?.tickUpper ?? 0);
-    return { id, cfg: cfgP, liq, sqrtPrice: slot0?.[0] ?? 0n, tick: slot0?.[1] ?? 0, poolLiq, lo, hi, older: ob?.[0], fg };
+    // The oldest fee-growth point sync keeps (one to two selection windows back): what the fee APR is
+    // measured from. Until a second point exists, the first one.
+    const since = ob ? (ob[0].t !== 0n ? ob[0] : ob[1]) : undefined;
+    return { id, cfg: cfgP, liq, sqrtPrice: slot0?.[0] ?? 0n, tick: slot0?.[1] ?? 0, poolLiq, lo, hi, older: ob?.[0], since, fg, accounted: pos ? ([pos[8], pos[9]] as const) : undefined };
   });
 
   const allCurrencies = [...new Set([...currencies, ...pools.flatMap((p) => (p.cfg ? [p.cfg.key.currency0, p.cfg.key.currency1] : []))].map((a) => a.toLowerCase() as Address))];
@@ -196,6 +207,7 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
           ? [
               { ...reg, functionName: "parTick", args: [p.cfg.key] },
               { ...oracle, functionName: "check", args: [p.cfg.key, false, 0n, 0n] },
+              { ...sv, functionName: "getFeeGrowthInside", args: [p.id, p.lo, p.hi] },
             ]
           : [],
       ),
@@ -210,12 +222,13 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
   const base3 = 2 * allCurrencies.length;
   let k3 = 0;
   const guards = pools.map((p) => {
-    if (!p.cfg) return { par: 0, guard: "Unknown" };
-    const par = ok<number>(r3[base3 + 2 * k3]) ?? 0;
-    const chk = r3[base3 + 2 * k3 + 1] as R<boolean> | undefined;
+    if (!p.cfg) return { par: 0, guard: "Unknown", inside: undefined };
+    const par = ok<number>(r3[base3 + 3 * k3]) ?? 0;
+    const chk = r3[base3 + 3 * k3 + 1] as R<boolean> | undefined;
+    const inside = ok<readonly [bigint, bigint]>(r3[base3 + 3 * k3 + 2]);
     k3++;
     const guard = !chk ? "Unknown" : chk.status === "failure" ? "Off par" : chk.result ? "Vouched" : "No fresh price";
-    return { par, guard };
+    return { par, guard, inside };
   });
 
   // Account: noUSD position and wallet stables.
@@ -241,10 +254,16 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
   const scale = (c: { decimals: number }) => 10n ** BigInt(18 - c.decimals);
   const curOf = (a: Address) => cur.find((c) => c.address === a.toLowerCase());
 
+  const block = useBlock({ chainId, query: { enabled: on, refetchInterval: REFRESH_MS } });
+  const now = block.data?.timestamp ?? 0n;
+
   // Position amounts per currency, 18 decimals.
   const held18 = new Map<string, bigint>();
   const add = (a: string, v: bigint) => held18.set(a, (held18.get(a) ?? 0n) + v);
   const poolViews: PoolView[] = [];
+  // Fees the positions earned since sync last moved their counters (`_accountFees`), at par.
+  let unsynced = 0n;
+  let unsyncedKnown = true;
   pools.forEach((p, i) => {
     if (!p.cfg) return;
     const { key: pk, maxShareBps, status } = p.cfg;
@@ -258,15 +277,30 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
     add(pk.currency1.toLowerCase(), v1);
     const s0 = c0?.sym ?? ("USDC" as Sym);
     const s1 = c1?.sym ?? ("USDT" as Sym);
-    const { par, guard } = guards[i];
+    const { par, guard, inside } = guards[i];
     const inRange = p.liq > 0n && p.tick >= tickLower && p.tick < tickUpper;
+    const sc0 = c0 ? scale(c0) : 1n;
+    const sc1 = c1 ? scale(c1) : 1n;
+    if (p.liq > 0n) {
+      if (inside && p.accounted) unsynced += feesBetween(inside[0], p.accounted[0], p.liq) * sc0 + feesBetween(inside[1], p.accounted[1], p.liq) * sc1;
+      else unsyncedKnown = false;
+    }
+    // Fee APR of our position: what its liquidity earns from the pool's fee growth since the oldest point
+    // sync keeps, over its value. Fee growth is per unit of in-range liquidity, so this holds while the
+    // position stays in range.
+    let apr = NaN;
+    const span = p.since && p.since.t !== 0n ? now - p.since.t : 0n;
+    if (p.liq > 0n && p.fg && p.since && span >= MIN_APR_SPAN && v0 + v1 > 0n) {
+      const fees = feesBetween(p.fg[0], p.since.fg0, p.liq) * sc0 + feesBetween(p.fg[1], p.since.fg1, p.liq) * sc1;
+      apr = (Number((fees * YEAR * 10n ** 6n) / (span * (v0 + v1))) / 1e6) * 100;
+    }
     const dev = (price(p.tick - par) - 1) * 1e4;
     poolViews.push({
       pair: [s0, s1],
       fee: pct(pk.fee),
       status: status === 1 ? "Active" : "Withdraw only",
       tvl: "—",
-      apr: 0,
+      apr,
       share: p.poolLiq > 0n ? (Number(p.liq) / Number(p.poolLiq)) * 100 : 0,
       cap: maxShareBps / 100,
       pos: num18(v0 + v1),
@@ -318,11 +352,12 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
       basket: D > 0n ? [...held18.entries()].filter(([a, v]) => v > 0n && cfg.syms[a]).map(([a, v]) => [cfg.syms[a], Number((v * E18) / D) / 1e18]) : [],
       held: num18(accBal),
       unc: num18(accrued),
+      // What the next sync books: the new fees plus the old rounding carry.
+      unsynced: unsyncedKnown ? num18(unsynced + carry) : NaN,
       bal: Object.fromEntries(tokens.map((t) => [t.sym, toNum(t.balance, t.decimals)])),
     });
   }
 
-  const block = useBlock({ chainId, query: { enabled: on, refetchInterval: REFRESH_MS } });
   const selectionPools: SelectionPool[] = pools.flatMap((p) => {
     if (!p.cfg) return [];
     const c0 = curOf(p.cfg.key.currency0);
@@ -366,7 +401,7 @@ export function useOnchain(key: ChainKey, account: Address | undefined, enabled:
     backing18,
     tokens,
     account: { balance: accBal, accrued, excluded },
-    selection: { pools: selectionPools, now: block.data?.timestamp ?? 0n },
+    selection: { pools: selectionPools, now },
     refetch: () => all.forEach((s) => void s.refetch()),
   };
 }

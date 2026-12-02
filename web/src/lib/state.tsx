@@ -5,7 +5,7 @@ import { useAccount } from "wagmi";
 import { CHAIN_CONFIG, LIVE_CHAIN_ORDER, isDeployed } from "./chain/config";
 import { activityOf, pendingOf, syncStats } from "./chain/historyViews";
 import { useHistory, type History } from "./chain/useHistory";
-import { useOnchain, type Onchain } from "./chain/useOnchain";
+import { num18, useOnchain, type Onchain } from "./chain/useOnchain";
 import { CHAIN_ORDER, CHAINS, DEMO_ACTIVITY } from "./data/mock";
 import type { ActivityItem, ChainKey, LiveChain, PendingRedeem } from "./data/types";
 import { IS_DEMO } from "./wagmi";
@@ -164,7 +164,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const liveChain = useMemo(() => {
     if (!hist) return onchain.chain;
     const s = syncStats(hist);
-    return { ...onchain.chain, apr7: s.apr7, apr30: s.apr30, lastSyncAgoMs: s.lastSyncAgo * 1000 };
+    return {
+      ...onchain.chain,
+      apr7: s.apr7,
+      apr30: s.apr30,
+      lastSyncAgoMs: s.lastSyncAgo * 1000,
+      earned: num18(s.toHolders + s.toProtocol),
+      earnedProtocol: num18(s.toProtocol),
+      earnedSince: s.earnedSince * 1000,
+    };
   }, [hist, onchain.chain]);
   const histActivity = useMemo(() => {
     if (!hist) return [];

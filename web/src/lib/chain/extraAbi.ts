@@ -38,6 +38,20 @@ export const stateViewAbi = [
   },
   {
     type: "function",
+    name: "getFeeGrowthInside",
+    stateMutability: "view",
+    inputs: [
+      { name: "poolId", type: "bytes32" },
+      { name: "tickLower", type: "int24" },
+      { name: "tickUpper", type: "int24" },
+    ],
+    outputs: [
+      { name: "feeGrowthInside0X128", type: "uint256" },
+      { name: "feeGrowthInside1X128", type: "uint256" },
+    ],
+  },
+  {
+    type: "function",
     name: "getLiquidity",
     stateMutability: "view",
     inputs: [{ name: "poolId", type: "bytes32" }],

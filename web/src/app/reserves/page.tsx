@@ -47,6 +47,16 @@ export default function Reserves() {
     ["Backing / supply", c.supply ? (c.backing / c.supply).toFixed(4) : "—", true],
   ];
 
+  // What the positions earned: booked by past syncs (from history), and waiting for the next one (on-chain).
+  const sinceLabel = Number.isFinite(c.earnedSince) ? `since ${new Date(c.earnedSince).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "since launch";
+  const usd = (v: number) => (Number.isFinite(v) ? `$${fmt(v)}` : "—");
+  const earnings: [string, string, string, boolean][] = [
+    ["Earned by positions", usd(c.earned), `booked by sync ${sinceLabel}`, true],
+    ["To holders", usd(c.earned - c.earnedProtocol), "claimable by noUSD holders", false],
+    ["Protocol cut", usd(c.earnedProtocol), "to the treasury", false],
+    ["Waiting for sync", usd(c.unsynced), "earned since the last sync, booked by the next", false],
+  ];
+
   const rows = c.pools.map((p) => {
     const off = app.demoMint === "offpeg" && p.pair.includes("USDT");
     const exitOnly = p.status !== "Active";
@@ -71,6 +81,16 @@ export default function Reserves() {
           <div key={label} className={`flex min-w-0 flex-col gap-[7px] whitespace-nowrap rounded-card border bg-s1 px-4 py-[15px] ${accent ? "border-accent-line" : "border-line"}`}>
             <span className="label">{label}</span>
             {app.loading ? <Skeleton className="h-5 w-4/5" /> : <span className={`num text-[16px] ${accent ? "text-accent" : "text-tx"}`}>{value}</span>}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-[10px] md:grid-cols-4">
+        {earnings.map(([label, value, hint, accent]) => (
+          <div key={label} className={`flex min-w-0 flex-col gap-[7px] rounded-card border bg-s1 px-4 py-[15px] ${accent ? "border-accent-line" : "border-line"}`}>
+            <span className="label">{label}</span>
+            {app.loading ? <Skeleton className="h-5 w-4/5" /> : <span className={`num text-[16px] ${accent ? "text-accent" : "text-tx"}`}>{value}</span>}
+            <span className="text-[11.5px] leading-[1.4] text-tx2">{hint}</span>
           </div>
         ))}
       </div>
@@ -119,7 +139,7 @@ export default function Reserves() {
                 </span>
               </span>
               <span className="num text-right text-[13px]">${fmt(p.pos, 0)}</span>
-              <span className={`num text-right text-[13px] ${p.apr ? "text-accent" : "text-tx2"}`}>{p.apr ? `${p.apr.toFixed(1)} %` : "—"}</span>
+              <span className={`num text-right text-[13px] ${p.apr > 0 ? "text-accent" : "text-tx2"}`}>{Number.isFinite(p.apr) ? `${p.apr.toFixed(p.apr < 1 ? 2 : 1)} %` : "—"}</span>
               <span className="flex flex-col gap-1">
                 <span className="flex items-center gap-[7px] text-[12.5px] font-semibold">
                   {p.inRange ? <LiveDot /> : <HollowDot />}

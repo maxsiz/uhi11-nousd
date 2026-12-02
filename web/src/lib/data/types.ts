@@ -13,7 +13,7 @@ export interface PoolView {
   fee: string; // display, e.g. "0.0025 %"
   status: PoolStatus;
   tvl: string; // pool TVL (all LPs), display
-  apr: number; // trailing fee APR, %
+  apr: number; // trailing fee APR of our position, %; NaN when there is no reading yet
   share: number; // our liquidity / pool liquidity, %
   cap: number; // share cap, %
   pos: number; // our position value at par
@@ -44,6 +44,10 @@ export interface ChainView {
   treasury?: number;
   apr7?: number;
   apr30?: number;
+  earned?: number; // fees the positions earned and sync booked (holders + protocol)
+  earnedProtocol?: number; // the protocol's cut of `earned`
+  earnedSince?: number; // ms epoch `earned` counts from, or NaN for "since launch"
+  unsynced?: number; // fees earned since the last sync, booked by the next one
   cap?: number;
   token?: string; // noUSD address on this chain
   mintable?: Sym[];

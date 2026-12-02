@@ -54,3 +54,12 @@ export function amountsForLiquidity(sqrtPrice: bigint, tickLower: number, tickUp
   if (sqrtPrice < sb) return [amount0(sqrtPrice, sb, liquidity), amount1(sa, sqrtPrice, liquidity)];
   return [0n, amount1(sa, sb, liquidity)];
 }
+
+/**
+ * Fees `liquidity` earned between two fee-growth readings (Q128 per unit of liquidity), in token units.
+ * Growth wraps like in v4, so the difference is taken modulo 2^256 (`_accountFees`).
+ */
+export function feesBetween(now: bigint, then: bigint, liquidity: bigint): bigint {
+  const d = (((now - then) % (MAX_UINT256 + 1n)) + MAX_UINT256 + 1n) % (MAX_UINT256 + 1n);
+  return (d * liquidity) >> 128n;
+}

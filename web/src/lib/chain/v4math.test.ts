@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountsForLiquidity, sqrtPriceAtTick } from "./v4math";
+import { amountsForLiquidity, feesBetween, sqrtPriceAtTick } from "./v4math";
 
 describe("v4 math", () => {
   it("matches TickMath at known ticks", () => {
@@ -20,5 +20,13 @@ describe("v4 math", () => {
     // Symmetric range at par: equal amounts up to rounding.
     expect(Number(mid0 - mid1)).toBeLessThanOrEqual(1);
     expect(Number(mid1 - mid0)).toBeLessThanOrEqual(1);
+  });
+
+  it("takes fee growth differences modulo 2^256", () => {
+    const Q128 = 1n << 128n;
+    expect(feesBetween(3n * Q128, Q128, 5n)).toBe(10n);
+    // wrapped: `now` just past 2^256 reads as a small number
+    expect(feesBetween(Q128, (1n << 256n) - Q128, 7n)).toBe(14n);
+    expect(feesBetween(Q128, Q128, 7n)).toBe(0n);
   });
 });

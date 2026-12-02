@@ -70,12 +70,25 @@ export function pendingOf(h: History, account?: string): PendingRedeem[] {
     .map((e) => ({ id: Number(e.args.id as bigint), amt: n18(e.args.x), readyAt: Number(e.args.readyAt as bigint) * 1000, to: shortAddr(String(e.args.to)) }));
 }
 
+export interface SyncStats {
+  lastSyncAgo: number;
+  apr7: number;
+  apr30: number;
+  /** Fees booked to holders (Σ Distributed.distributed) and to the protocol (Σ Synced.cut), 18 decimals. */
+  toHolders: bigint;
+  toProtocol: bigint;
+  /** Unix seconds the sums start at when the history doesn't reach the deployment; NaN when they cover it all. */
+  earnedSince: number;
+}
+
 /**
- * Seconds since the last Synced event, and the holder APR over 7 and 30 days from the accumulator
- * (`Distributed.accPerShare`: value-wei earned per noUSD, so Δ / 1e18 is the period's yield). An APR needs
- * at least a day of history for 7 d and a week for 30 d, else NaN.
+ * Seconds since the last Synced event, the holder APR over 7 and 30 days from the accumulator
+ * (`Distributed.accPerShare`: value-wei earned per noUSD, so Δ / 1e18 is the period's yield), and what the
+ * positions earned in all. An APR needs at least a day of history for 7 d and a week for 30 d, else NaN.
+ * Each sync books `fees + old carry` as `distributed + cut + new carry`, so the two sums are the fees
+ * earned less the last carry (a few wei).
  */
-export function syncStats(h: History): { lastSyncAgo: number; apr7: number; apr30: number } {
+export function syncStats(h: History): SyncStats {
   const t = (b: bigint) => h.times[b.toString()];
   const syncs = h.events.filter((e) => e.name === "Synced" && t(e.block) !== undefined);
   const lastSyncAgo = syncs.length ? h.headTime - t(syncs[syncs.length - 1].block)! : NaN;
@@ -93,6 +106,13 @@ export function syncStats(h: History): { lastSyncAgo: number; apr7: number; apr3
     if (accCut === undefined || elapsed < minDays * DAY) return NaN;
     return (Number(accNow - accCut) / 1e18) * ((365 * DAY) / elapsed) * 100;
   };
-  return { lastSyncAgo, apr7: apr(7, 1), apr30: apr(30, 7) };
+  let toHolders = 0n;
+  let toProtocol = 0n;
+  for (const e of h.events) {
+    if (e.name === "Distributed") toHolders += (e.args.distributed as bigint) ?? 0n;
+    else if (e.name === "Synced") toProtocol += (e.args.cut as bigint) ?? 0n;
+  }
+  const earnedSince = h.truncated ? (start ?? NaN) : NaN;
+  return { lastSyncAgo, apr7: apr(7, 1), apr30: apr(30, 7), toHolders, toProtocol, earnedSince };
 }
 
