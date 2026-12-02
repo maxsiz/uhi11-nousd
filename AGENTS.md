@@ -60,7 +60,7 @@ contract will pick before you sign. `cd web && npm ci && npm run lint && npm run
 | Arbitrum One (42161) | [`0x1bDa…CD40`](https://arbiscan.io/address/0x1bDac8eDAe76f64846E850D644C768eC1489CD40) | [`0x248C…4629`](https://arbiscan.io/address/0x248C2635812d1d28543355007daE00f7c5394629) | [`0xf55D…f2a9`](https://arbiscan.io/address/0xf55D81278f6897B7Fb2Ba366F4e590D3Ede2f2a9) |
 | Unichain Sepolia (1301, testnet) | `0xD5a24766639cAD194d933C0E7ba156eAB5239b85` | `0x0E28fCf448EE9481FbaC88644fA40dA8C0f719d8` | `0x32452a25D664d4ccD781e082129Aa07CDB276D88` |
 
-Source is verified on Sourcify (full match), e.g. https://sourcify.dev/server/v2/contract/1/0x2e5D64192A86eBAf1bD877E76E73BBE31b779c1f
+Source is verified on Etherscan, Arbiscan and Sourcify (full match), e.g. https://sourcify.dev/server/v2/contract/1/0x2e5D64192A86eBAf1bD877E76E73BBE31b779c1f
 and https://sourcify.dev/server/v2/contract/42161/0x248C2635812d1d28543355007daE00f7c5394629 — handy when an explorer blocks
 automated fetching. Full addresses, pool ids and deploy blocks are in [`deployments/<chainId>.json`](deployments/). The live
 backing, the per-pool fee APR and the fees earned are on https://nousd.envelop.is/reserves. They are read

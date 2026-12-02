@@ -125,7 +125,7 @@ ship as a new version; holders migrate by redeeming v1 and minting the new one.
 | Arbitrum (42161) | USDC/USDT0 | 50k | [`script/config/42161.json`](script/config/42161.json) |
 | Unichain Sepolia (1301) | three test stables with a faucet (demo) | 1M | [`script/testnet/`](script/testnet/README.md) |
 
-Contracts (verified source on Sourcify; full addresses, pool ids and deploy blocks in [`deployments/`](deployments/)):
+Contracts (source verified on Etherscan, Arbiscan and Sourcify; full addresses, pool ids and deploy blocks in [`deployments/`](deployments/)):
 
 | Chain | NoUSD (token) | NoUSDPositionManager | NoUSDRegistry |
 |---|---|---|---|
