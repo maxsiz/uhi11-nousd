@@ -12,6 +12,10 @@ const noDemo = { paused: false, usdtOffPar: false };
 describe("format", () => {
   it("formats amounts, addresses and durations like the design", () => {
     expect(fmt(9994.1)).toBe("9,994.10");
+    expect(fmt(0.0000769)).toBe("0.000077");
+    expect(fmt(-0.004)).toBe("-0.0040");
+    expect(fmt(1e-15)).toBe("0.00");
+    expect(fmt(0)).toBe("0.00");
     expect(parseAmount("10,000.5")).toBe(10000.5);
     expect(parseAmount("abc")).toBe(0);
     expect(shortAddr("0xB7294cD1e0A5F3b6c8E9d2A47f1C05e3D8a693B2")).toBe("0xB729…93B2");

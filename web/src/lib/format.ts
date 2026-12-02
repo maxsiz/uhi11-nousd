@@ -1,9 +1,18 @@
 // Number, address and time formatting shared by every screen. Amounts are always rendered in mono
 // with tabular numerals (see `.num`), so these helpers only produce strings.
 
-/** Fixed-decimals en-US number: 9994.1 → "9,994.10". */
+/**
+ * Fixed-decimals en-US number: 9994.1 → "9,994.10". An amount too small for `digits` keeps two significant
+ * digits instead of reading as zero: 0.0000769 → "0.000077". Float noise under 1e-9 is zero.
+ */
 export function fmt(n: number, digits = 2): string {
-  return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const v = Number(n || 0);
+  const a = Math.abs(v);
+  if (a >= 1e-9 && a < 10 ** -digits) {
+    const d = Math.min(12, Math.ceil(-Math.log10(a)) + 1);
+    return v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+  return v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 /** Parses a user-typed amount ("10,000.5") into a number; anything unparsable is 0. */
