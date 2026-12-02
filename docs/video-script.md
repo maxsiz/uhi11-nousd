@@ -9,6 +9,40 @@ pitch 10 %.
 Everything on screen is the live app at nousd.envelop.is against the deployed contracts: real
 transactions on **Arbitrum** (cheap, fast blocks), Ethereum shown for scale. No mock states.
 
+## Transition timing
+
+For recording the screen first and laying the voice over it later. Times are for the final cut: wallet
+confirmations and loading waits are cut in editing.
+
+| Time | Go to / do |
+|---|---|
+| 0:00 | Landing hero, nousd.envelop.is |
+| 0:10 | Scroll to **The stablecoin is the LP share**: "Today · pick one" |
+| 0:20 | Move to "noUSD · both at once" |
+| 0:30 | Scroll to **Deeper pools, not more pools** |
+| 0:45 | Scroll to **Every mint and redeem is one unlock()**, Mint walkthrough |
+| 0:55 | Click step 1, hold |
+| 1:05 | Click step 3, hold |
+| 1:12 | Click step 5, point at the delta ledger |
+| 1:22 | Switch the walkthrough to Redeem, let it play |
+| 1:30 | Connect wallet, network Arbitrum, App → Mint |
+| 1:40 | USDC, type 5; point at You receive, minimum received, price guard |
+| 1:55 | **Pool choice** panel and the "Goes to pool" row |
+| 2:10 | Approve → Mint → success |
+| 2:30 | The transaction on Arbiscan, 2 s, back |
+| 2:40 | Landing: **Swap fees, booked to every holder** |
+| 2:48 | "Which pool gets your deposit" card |
+| 2:55 | Reserves (Arbitrum): pools table |
+| 3:05 | The four earnings tiles → Sync now → confirm |
+| 3:15 | Switch network to Ethereum, 3 s |
+| 3:20 | App → Earn: unclaimed → Claim → confirm |
+| 3:32 | Redeem: type 1, Custom address and back, basket rows → Redeem → success |
+| 3:50 | Governance |
+| 4:00 | Terminal: `forge test`, 152 passing |
+| 4:08 | README gas table |
+| 4:15 | Landing **Why it matters** cards |
+| 4:30 | Hero, hold to the end (4:40) |
+
 ---
 
 ## 0:00 – 0:30 · The problem (idea)
