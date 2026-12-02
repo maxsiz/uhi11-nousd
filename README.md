@@ -92,7 +92,7 @@ git submodule update --init --recursive
 forge fmt --check && forge build --sizes && forge test -vvv
 ```
 
-- **152 tests**: unit and fuzz tests for the token, registry and manager; signature tests (permit,
+- **152 tests** (11 of them are fork tests that skip without an RPC): unit and fuzz tests for the token, registry and manager; signature tests (permit,
   EIP-3009, ERC-1271, EIP-7702); a deployment test; a token invariant suite (balances sum to supply,
   unclaimed covers pending; 64 runs × 64 calls); a solvency check after every manager scenario (the body
   covers liabilities at the credit price); and gas tests.

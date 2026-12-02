@@ -45,7 +45,7 @@ Line numbers are as of v1.0.0 (the deployed code). Search for the named symbol i
 ```bash
 git clone --recursive https://github.com/maxsiz/uhi11-nousd && cd uhi11-nousd
 forge build --sizes      # all three contracts under EIP-170
-forge test               # 152 tests: unit, fuzz, invariant, signatures, gas; fork tests skip without RPC
+forge test               # 152 tests; the 11 fork tests skip without an RPC, so ~141 run offline
 ENVELOP_MAINNET=<ethereum rpc> forge test --match-path 'test/fork/EthereumFork.t.sol' -vv
 ```
 
@@ -60,7 +60,9 @@ contract will pick before you sign. `cd web && npm ci && npm run lint && npm run
 | Arbitrum One (42161) | [`0x1bDa…CD40`](https://arbiscan.io/address/0x1bDac8eDAe76f64846E850D644C768eC1489CD40) | [`0x248C…4629`](https://arbiscan.io/address/0x248C2635812d1d28543355007daE00f7c5394629) | [`0xf55D…f2a9`](https://arbiscan.io/address/0xf55D81278f6897B7Fb2Ba366F4e590D3Ede2f2a9) |
 | Unichain Sepolia (1301, testnet) | `0xD5a24766639cAD194d933C0E7ba156eAB5239b85` | `0x0E28fCf448EE9481FbaC88644fA40dA8C0f719d8` | `0x32452a25D664d4ccD781e082129Aa07CDB276D88` |
 
-Full addresses, pool ids and deploy blocks are in [`deployments/<chainId>.json`](deployments/). The live
+Source is verified on Sourcify (full match), e.g. https://sourcify.dev/server/v2/contract/1/0x2e5D64192A86eBAf1bD877E76E73BBE31b779c1f
+and https://sourcify.dev/server/v2/contract/42161/0x248C2635812d1d28543355007daE00f7c5394629 — handy when an explorer blocks
+automated fetching. Full addresses, pool ids and deploy blocks are in [`deployments/<chainId>.json`](deployments/). The live
 backing, the per-pool fee APR and the fees earned are on https://nousd.envelop.is/reserves. They are read
 from these contracts in the browser.
 
@@ -73,8 +75,13 @@ from these contracts in the browser.
   depegs, noUSD reflects it and minting with that stable closes; redeem keeps working.
 - **No keeper yet.** `sync()` runs on every user operation, and anyone can call it. A scheduled caller is
   planned.
-- **Positions are small at launch,** so the absolute fees are small. The mechanism, not the size, is what
-  is live.
+- **Usage so far is the team's own.** The contracts went live on 2026-12-01; the mints, syncs and claims
+  on-chain are the team's test transactions with small amounts, so absolute fees are fractions of a cent.
+  The mechanism, not the size, is what is live; current supply and backing per chain are on
+  https://nousd.envelop.is/reserves.
+- **One parameter is always timelocked.** Loosening waits 48 h and tightening is immediate, except
+  `burnDelay`, which waits 48 h in both directions (`NoUSDRegistry.sol:196–199`). While `burnDelay` is
+  non-zero, `burn` refuses and redeems go through the queued `requestBurn` (capped at 7 days); it is 0 today.
 
 ## Map of the repository
 

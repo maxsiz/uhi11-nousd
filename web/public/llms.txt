@@ -22,7 +22,7 @@ Traders pay swap fees in the pools → `sync()` values the fees the positions ea
 
 - Immutable contracts (no proxies); every parameter has a hard cap in code.
 - No operator role: nobody can move funds; maintenance calls are permissionless and condition-checked.
-- Redeem and claim can never be paused (a burn delay, capped at 7 days in code, is 0 today); loosening a parameter waits a 48 h on-chain timelock, tightening is immediate.
+- Redeem and claim can never be paused (a burn delay, capped at 7 days in code, is 0 today); loosening a parameter waits a 48 h on-chain timelock, tightening is immediate (except the burn delay, which always waits 48 h).
 - A Chainlink-referenced price guard (the deployed unisafe `ChainlinkPriceOracle`) gates minting only.
 - Exposure is bounded by `supplyCap`. Audit reports with known open findings are published in the repository.
 
