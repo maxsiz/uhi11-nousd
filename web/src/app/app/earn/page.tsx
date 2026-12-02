@@ -26,7 +26,12 @@ export default function Earnings() {
   const contract = wallet.kind === "contract";
   const earningOn = !contract || app.optedIn;
   const unc = earningOn ? app.unclaimed : 0;
-  const rows = claimSplit(c, unc);
+  // The account's share of fees earned since the last sync (after the protocol cut). claim() syncs first,
+  // so it is paid too. Approximate: supply includes holders that are opted out.
+  const cut = 1 - (app.onchain.params?.protocolFeeBps ?? 0) / 1e4;
+  const waiting = earningOn && c.supply > 0 && Number.isFinite(c.unsynced) ? (c.unsynced * cut * app.held) / c.supply : 0;
+  const claimable = unc + waiting;
+  const rows = claimSplit(c, claimable);
   const sinceSync = c.lastSyncAgoMs + (now - t0);
   const nextSync = Number.isFinite(c.periodMs) ? `in ${duration(c.periodMs - (sinceSync % c.periodMs))}` : "on next use";
   const wrong = wallet.kind === "wrong";
@@ -45,14 +50,14 @@ export default function Earnings() {
   } else if (pending) {
     cta = "Confirm in wallet…";
     disabled = true;
-  } else if (unc < 0.005) {
+  } else if (!(claimable > 0)) {
     cta = "Nothing to claim yet";
     disabled = true;
   } else if (!d.valid || (live && !isAddress(toAddr))) {
     cta = live && d.valid ? "Enter a 0x address" : "Enter a valid address";
     disabled = true;
   } else {
-    cta = `Claim ${fmt(unc)} to ${toLabel}`;
+    cta = `Claim ${waiting > 0 ? "≈" : ""}${fmt(claimable)} to ${toLabel}`;
     act = async () => {
       setPending(true);
       if (live) {
@@ -60,8 +65,8 @@ export default function Earnings() {
         const expected = o.denominator > 0n ? (o.account.accrued * o.backing18) / o.denominator : 0n;
         try {
           const sent = await tx.claim(toAddr, minOutOf(expected, app.slippage));
-          app.addActivity({ type: "Claim", detail: `Earnings to ${toLabel}`, amt: fmt(unc), time: "Just now", tx: sent.short, url: sent.url });
-          app.showToast(`Claimed ${fmt(unc)} in stables → ${toLabel}`);
+          app.addActivity({ type: "Claim", detail: `Earnings to ${toLabel}`, amt: fmt(claimable), time: "Just now", tx: sent.short, url: sent.url });
+          app.showToast(`Claimed ≈${fmt(claimable)} in stables → ${toLabel}`);
         } catch (e) {
           app.showToast(toTxError(e).message);
         }
@@ -128,7 +133,12 @@ export default function Earnings() {
           <div className="pointer-events-none absolute -left-[100px] -top-[180px] h-[360px] w-[360px] bg-[radial-gradient(circle,rgba(52,227,172,.12),transparent_65%)]" />
           <div className="relative flex flex-col gap-[6px]">
             <span className="label text-[12px] tracking-[.08em]">Unclaimed earnings</span>
-            <span className={`font-display text-[36px] font-semibold tabular-nums tracking-[-.02em] md:text-[42px] ${unc > 0 ? "text-accent" : "text-tx"}`}>{fmt(unc)}</span>
+            <span className={`font-display text-[36px] font-semibold tabular-nums tracking-[-.02em] md:text-[42px] ${claimable > 0 ? "text-accent" : "text-tx"}`}>{fmt(claimable)}</span>
+            {waiting > 0 && (
+              <span className="num text-[12.5px] text-accent">
+                incl. ≈{fmt(waiting)} earned since the last sync · claiming books it
+              </span>
+            )}
             <span className="text-[13px] text-tx2">
               paid in stables · you keep your <span className="num">{fmt(app.held)}</span> noUSD
             </span>
