@@ -45,8 +45,8 @@ Line numbers are as of v1.0.0 (the deployed code). Search for the named symbol i
 ```bash
 git clone --recursive https://github.com/maxsiz/uhi11-nousd && cd uhi11-nousd
 forge build --sizes      # all three contracts under EIP-170
-forge test               # 152 tests; the 11 fork tests skip without an RPC, so ~141 run offline
-ENVELOP_MAINNET=<ethereum rpc> forge test --match-path 'test/fork/EthereumFork.t.sol' -vv
+forge test --no-match-path 'test/fork/*'   # 140 tests, no RPC needed
+forge test               # all 152; the 11 fork tests need archive RPCs (see README) and skip without them
 ```
 
 The web app (`web/`) is a Next.js front end. It reads the contracts directly, and shows the pool the

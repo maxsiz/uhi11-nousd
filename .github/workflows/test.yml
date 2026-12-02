@@ -34,7 +34,7 @@ jobs:
       - name: Run Forge build
         run: forge build --sizes
 
-      # Fork tests read ENVELOP_MAINNET (and the L2 RPC variables of foundry.toml) and skip when unset.
+      # Fork tests read the RPC variables behind foundry.toml [rpc_endpoints] and skip when unset.
       - name: Run Forge tests
         run: forge test -vvv
 

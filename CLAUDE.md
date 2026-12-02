@@ -52,5 +52,5 @@ writes their addresses into the manager's bytecode. They are listed under `libra
   the token's precomputed address, the token with the manager's, and `registry.setManager` is one-shot
   (it ends the setup phase). So "redeploying one of them" means deploying a whole new set.
 
-Fork tests are env-gated by the variables behind `foundry.toml` `[rpc_endpoints]` (`ENVELOP_MAINNET` for
-Ethereum; L2 ones likewise) — forge reads them from the git-ignored `.env` — and skip without RPC.
+Fork tests are env-gated by the variables behind `foundry.toml` `[rpc_endpoints]` (`WEB3_QUICKNODE_ETH` for
+Ethereum, `WEB3_QUICKNODE_ARB` / `_UNI_SEP` likewise) — forge reads them from the git-ignored `.env` — and skip without RPC.

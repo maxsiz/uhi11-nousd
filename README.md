@@ -90,14 +90,19 @@ No other partner integrations.
 ```bash
 git submodule update --init --recursive
 forge fmt --check && forge build --sizes && forge test -vvv
+forge test --no-match-path 'test/fork/*'   # everything except the fork tests, no RPC needed
 ```
+
+Fork tests use the `[rpc_endpoints]` of `foundry.toml` with keys from a git-ignored `.env`
+(`WEB3_QUICKNODE_ETH`, `WEB3_QUICKNODE_ARB`, `WEB3_QUICKNODE_UNI_SEP`). Without a key the suite is skipped.
+They fork pinned blocks, so the RPC must be an archive node; point the endpoints at your own if needed.
 
 - **152 tests** (11 of them are fork tests that skip without an RPC): unit and fuzz tests for the token, registry and manager; signature tests (permit,
   EIP-3009, ERC-1271, EIP-7702); a deployment test; a token invariant suite (balances sum to supply,
   unclaimed covers pending; 64 runs × 64 calls); a solvency check after every manager scenario (the body
   covers liabilities at the credit price); and gas tests.
 - **Ethereum mainnet fork tests** (`test/fork/`) run the launch set (USDe/USDC and DAI/USDT, real USDT,
-  the deployed unisafe oracle). They need `ENVELOP_MAINNET` (an RPC URL) in `.env` and skip without it.
+  the deployed unisafe oracle).
 - **Contract sizes** are under EIP-170: manager 22,430 B, registry 14,859 B, token 9,812 B.
 - **Gas** (`forge test --match-path 'test/gas/*' -vv`):
 

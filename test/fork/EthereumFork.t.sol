@@ -53,8 +53,9 @@ contract SafeSwapRouter is IUnlockCallback {
 }
 
 /// @notice Ethereum mainnet fork (spec §14): the launch configuration of script/config/1.json against the
-/// real pools, tokens and the deployed unisafe price guard. Needs ENVELOP_MAINNET (an RPC URL, read from
-/// .env by forge); skipped without it, so CI stays green with no secrets.
+/// real pools, tokens and the deployed unisafe price guard. Forks the `mainnet` endpoint of foundry.toml,
+/// which needs WEB3_QUICKNODE_ETH (read from .env by forge) and an archive node for the pinned block;
+/// skipped without it, so CI stays green with no secrets.
 contract EthereumForkTest is Test {
     using SafeERC20 for IERC20;
     using StateLibrary for IPoolManager;
@@ -82,12 +83,11 @@ contract EthereumForkTest is Test {
     address internal treasury = makeAddr("treasury");
 
     function setUp() public {
-        string memory rpc = vm.envOr("ENVELOP_MAINNET", string(""));
-        if (bytes(rpc).length == 0) {
+        if (bytes(vm.envOr("WEB3_QUICKNODE_ETH", string(""))).length == 0) {
             vm.skip(true);
             return;
         }
-        vm.createSelectFork(rpc, BLOCK);
+        vm.createSelectFork("mainnet", BLOCK);
         script = new Deploy();
         Deploy.Config memory cfg = script.loadConfig(1, treasury);
         cfg.compoundThreshold = 1; // let the fork test compound whatever fees its own swaps produce
