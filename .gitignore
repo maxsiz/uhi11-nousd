@@ -7,3 +7,6 @@ broadcast/*/31337/
 .env.*
 broadcast/**/dry-run/
 broadcast/**/*.recovery.lock
+
+# SEO/analytics ops: service-account key and scripts, local only
+.seo-ops/

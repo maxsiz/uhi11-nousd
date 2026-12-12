@@ -56,6 +56,20 @@ upstream URL from a server-only variable (`MAINNET_RPC_URL`, `UNICHAIN_RPC_URL`,
 Unichain Sepolia fall back to their public endpoints when unset), refuses broadcasting and debug
 methods, caps body and batch size and rate-limits per client (`src/lib/server/rpc.ts`).
 
+## Analytics and SEO
+
+`NEXT_PUBLIC_GTM_ID` (build time) loads a Google Tag Manager container after the page is interactive; GA4 is
+configured inside the container. Live mode only: demo mode and an unset id load nothing. `src/lib/analytics.ts`
+pushes the funnel events to the dataLayer after a transaction is confirmed: `wallet_connect` (`connector`,
+`chain_id`), `mint` (`chain_id`, `token`, `amount`), `redeem` (`chain_id`, `kind`: instant / queued / executed,
+`amount` in noUSD), `claim` (`chain_id`). No addresses or hashes are sent. Renaming an event means changing the
+container too.
+
+Each public page sets its own title, description and canonical through `pageMeta` (`src/lib/seo.ts`); the
+wallet screens under `/app` are `noindex, follow`. The sitemap lists `/`, `/reserves` and `/governance`; the
+social card is `src/app/opengraph-image.tsx`. Structured data (Organization, WebSite, SoftwareApplication) is
+in `src/app/layout.tsx`: keep it to what the README states.
+
 ## Production
 
 `.github/workflows/deploy-prod.yml` builds a standalone bundle on push to `main` (paths `web/**`) and

@@ -4,6 +4,7 @@ import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError, par
 import { useQueryClient } from "@tanstack/react-query";
 import { useAccount, useConfig } from "wagmi";
 import { simulateContract, waitForTransactionReceipt, writeContract } from "wagmi/actions";
+import { amountOf, track } from "../analytics";
 import type { Sym } from "../data/types";
 import { shortAddr } from "../format";
 import { useApp } from "../state";
@@ -124,13 +125,33 @@ export function useChainTx() {
       if (sym === "USDT" && t.allowance > 0n) await send({ ...call, args: [d?.manager, 0n] });
       return send({ ...call, args: [d?.manager, amount] });
     },
-    mint: (sym: Sym, amount: bigint, minOut: bigint) =>
-      send<bigint>({ ...man, functionName: "mint", args: [tokenOf(sym).address, amount, minOut, address, deadlineOf(app.deadline)] }),
-    burn: (x: bigint, to: Address, minOut: bigint) => send({ ...man, functionName: "burn", args: [x, to, minOut, deadlineOf(app.deadline)] }),
-    requestBurn: (x: bigint, to: Address, minOut: bigint) => send<bigint>({ ...man, functionName: "requestBurn", args: [x, to, minOut] }),
-    executeBurn: (id: bigint) => send({ ...man, functionName: "executeBurn", args: [id] }),
+    async mint(sym: Sym, amount: bigint, minOut: bigint) {
+      const t = tokenOf(sym);
+      const sent = await send<bigint>({ ...man, functionName: "mint", args: [t.address, amount, minOut, address, deadlineOf(app.deadline)] });
+      track({ event: "mint", chain_id: chainId, token: sym, amount: amountOf(amount, t.decimals) });
+      return sent;
+    },
+    async burn(x: bigint, to: Address, minOut: bigint) {
+      const sent = await send({ ...man, functionName: "burn", args: [x, to, minOut, deadlineOf(app.deadline)] });
+      track({ event: "redeem", chain_id: chainId, kind: "instant", amount: amountOf(x, 18) });
+      return sent;
+    },
+    async requestBurn(x: bigint, to: Address, minOut: bigint) {
+      const sent = await send<bigint>({ ...man, functionName: "requestBurn", args: [x, to, minOut] });
+      track({ event: "redeem", chain_id: chainId, kind: "queued", amount: amountOf(x, 18) });
+      return sent;
+    },
+    async executeBurn(id: bigint) {
+      const sent = await send({ ...man, functionName: "executeBurn", args: [id] });
+      track({ event: "redeem", chain_id: chainId, kind: "executed" });
+      return sent;
+    },
     cancelBurn: (id: bigint) => send({ ...man, functionName: "cancelBurn", args: [id] }),
-    claim: (to: Address, minOut: bigint) => send<bigint>({ ...man, functionName: "claim", args: [to, minOut, deadlineOf(app.deadline)] }),
+    async claim(to: Address, minOut: bigint) {
+      const sent = await send<bigint>({ ...man, functionName: "claim", args: [to, minOut, deadlineOf(app.deadline)] });
+      track({ event: "claim", chain_id: chainId });
+      return sent;
+    },
     /** Permissionless: books every position's new fees into holders' earnings (spec §9.4). */
     sync: () => send({ ...man, functionName: "sync", args: [] }),
     optIn: () => send({ address: d?.token as Address, abi: noUSDAbi as Abi, functionName: "configureAccrual", args: [true] }),
